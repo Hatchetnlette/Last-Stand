@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0c1410">
-<title>Last Stand — Prototype 0.19a2</title>
+<title>Last Stand — Prototype 0.19b</title>
 <style>
 :root{
   --bg:#0c1410;--panel:#1a2a20;--gold:#e8c56a;--ink:#f3efe0;--muted:#a8b5a0;
@@ -72,6 +72,11 @@ body.playing #atkHud{display:flex}
 #atkHud .atks.abil{border-color:#5ec8c0}
 #atkHud .atks.open.abil{border-color:#5ec8c0;color:#9ff0e6}
 #atkHud .atks.zz{opacity:.55}
+#atkHud .mompips{position:absolute;left:1px;bottom:-8px;display:flex;gap:2px}
+#atkHud .mompips .mp{width:9px;height:4px;border-radius:2px;background:#2c3a2c;border:1px solid #4a5c48}
+#atkHud .mompips .mp.on{background:#ffb347;border-color:#ffd27a}
+.choice .twl{color:#ffe08a}
+.pausebag-e.rule-line{color:#ffe08a}
 #atkHud .atks.open{border-style:dashed;border-color:#8a9a78;color:#c8d8b0;font-size:15px}
 #atkHud .atks.lock{opacity:0.55;font-size:10px;color:#a8b5a0}
 #atkHud .pips{display:flex;gap:1px;margin-top:3px}
@@ -370,7 +375,7 @@ body.bagging #dpsMeter{pointer-events:none}
 <div id="overlay">
   <div class="panel menu-tight" id="panel">
     <h1>LAST STAND</h1>
-    <div class="small">A RuneScape-flavored horde survivor · Prototype 0.19a2</div><!-- 0.13b: bag tooltips + pause-bag, food is passive gear, late hits have a small floor so trash is never zero-threat. 0.13a: long-haul foundations (freeze fix, orb/chest caps, trash scale after 5:00, gold rounding). 0.12c: unique unequip + item-chest banner; 0.12b: after a dragon kill, death is resolved before a level-up or bag sheet so the run can actually end and a new run can start. 0.12a: live DPS meter, hitsplats, goal text, minimap, clearer spell shapes. 0.11e: level-up cards that copied a generic stat were reworked; picker skips same-stat pairs and used one-shot cards. 0.11d: thrall HP scales with run time; 0.11c: Penance horn; 0.11b: synth SFX; 0.11a: new classes; 0.10a: items + 5-slot bag -->
+    <div class="small">A RuneScape-flavored horde survivor · Prototype 0.19b</div><!-- 0.13b: bag tooltips + pause-bag, food is passive gear, late hits have a small floor so trash is never zero-threat. 0.13a: long-haul foundations (freeze fix, orb/chest caps, trash scale after 5:00, gold rounding). 0.12c: unique unequip + item-chest banner; 0.12b: after a dragon kill, death is resolved before a level-up or bag sheet so the run can actually end and a new run can start. 0.12a: live DPS meter, hitsplats, goal text, minimap, clearer spell shapes. 0.11e: level-up cards that copied a generic stat were reworked; picker skips same-stat pairs and used one-shot cards. 0.11d: thrall HP scales with run time; 0.11c: Penance horn; 0.11b: synth SFX; 0.11a: new classes; 0.10a: items + 5-slot bag -->
     <p>Beyond the old frontier, the dead are stirring. Survive, gather XP, and extract at the shrine after the first dragon. Death keeps half your coins.</p>
     <p><b>Move</b> left side / WASD · <b>Combat</b> auto · <b>Dash</b> Space · <b>Special</b> on cooldown.</p>
     <!-- 0.9c: class dropdown (keeps Shop/Training/Mastery on-screen on small phones) -->
@@ -1224,7 +1229,7 @@ function drawSplats() {
     ctx.beginPath();
     if (ctx.roundRect) ctx.roundRect(x, y, bw, bh, bh / 2);
     else { ctx.rect(x, y, bw, bh); }
-    ctx.fillStyle = heal ? '#2e8a3a' : crit ? '#c9a020' : dot ? '#b85a20' : s.kind === 'hurt' ? '#8a2020' : '#c42a22';
+    ctx.fillStyle = heal ? '#2e8a3a' : crit ? '#c9a020' : dot ? '#b85a20' : s.kind === 'hurt' ? '#8a2020' : s.kind === 'far' ? '#d9a521' : s.kind === 'close' ? '#6f6f6f' : '#c42a22';
     ctx.fill();
     ctx.strokeStyle = heal ? '#8eef9a' : crit ? '#ffe9a0' : '#f0c8c0';
     ctx.lineWidth = crit ? 2 : 1.2;
@@ -1667,7 +1672,7 @@ const TREES = {
       ['whirl1', 'Wide arcs', '〰', 'Your swings also hit enemies around you for 40% damage. The Whirlwind card still adds its reach (and makes it 55%).', p => p.sweep += 16],
       ['whirl2', 'Spin cycle', '🔄', 'Whirlwind special cooldown 8s → 6.5s.', p => p.specialMax = 6.5],
       ['whirl3', 'Dervish', '🌪', 'Whirlwind radius 95 → 120px, damage 160% → 200%.'],
-      ['whirl4', 'Momentum', '⏩', 'Each enemy hit by Whirlwind cuts its cooldown by 0.2s (up to 3s).'],
+      ['whirl4', 'Spin rhythm', '⏩', 'Each enemy hit by Whirlwind cuts its cooldown by 0.2s (up to 3s).'],
       ['whirlC', 'Cyclone', '🌀', 'Whirlwind becomes a 2s steerable spin: 5 hits at 80% within 115px, 30% less damage taken, +20% speed. Cooldown 10s.', null, 'Normal attacks stop during the spin.']] }
   ] },
   ranged: { name: 'Ranged', icon: '🏹', skill: 'Ranged', branches: [
@@ -3059,7 +3064,7 @@ function refreshClassPicker() { // 0.9c / 0.11a: sync dropdown label, blurb, Sta
   });
   if ($('classDropLabel')) $('classDropLabel').textContent = 'Class: ' + info.icon + ' ' + info.name;
   if ($('classInfoName')) $('classInfoName').textContent = info.icon + ' ' + info.name;
-  if ($('classInfoBlurb')) $('classInfoBlurb').innerHTML = info.blurb + (function () { try { return abilBlurb(k); } catch (e) { return ''; } })(); // 0.19a (bind() runs before the ability module loads; the module refreshes the picker once ready)
+  if ($('classInfoBlurb')) $('classInfoBlurb').innerHTML = info.blurb + (function () { try { return ruleBlurb(k); } catch (e) { return ''; } })() + (function () { try { return abilBlurb(k); } catch (e) { return ''; } })(); // 0.19a (bind() runs before the ability module loads; the module refreshes the picker once ready)
   const mcap = $('classInfoMcap');
   if (mcap) {
     mcap.dataset.mc = k;
@@ -3560,7 +3565,7 @@ function hurt(e, d, isCrit, dot, src) { // 0.8a: dot = burn tick / Retribution (
     }
   }
 
-  splatAt(e.x + frand(-8, 8), e.y - e.r - 6, d, isCrit ? 'crit' : (dot ? 'dot' : 'hit'));
+  splatAt(e.x + frand(-8, 8), e.y - e.r - 6, d, isCrit ? 'crit' : (dot ? 'dot' : ((typeof RS !== 'undefined' && RS.splat) || 'hit'))); // 0.19b: gold = far arrow, grey = point-blank
 
   if (e.hp <= 0 && !e.dead) {
     e.dead = true;
@@ -3628,6 +3633,7 @@ function attack() {
     .sort((a, b) => dist(a, player) - dist(b, player))
     .slice(0, 1 + multiNow() + (player.split || 0));
   const M = player.m, main = 1 + multiNow(); // 0.18c2: extra targets max 5
+  const RX = (typeof RULE_BUILD !== 'undefined' && (RULE_BUILD.rules || RULE_BUILD.twists)) ? ruleCtx() : null; // 0.19b class rules (null = plain 0.19a2)
   player.hitN = (player.hitN || 0) + 1;
   const spike = !!(M.harpC && player.hitN % 4 === 0);
   const bolt = !!(M.deadC && player.hitN % 4 === 0);
@@ -3684,6 +3690,7 @@ function attack() {
       if (player.javelinVuln && ((e.root || 0) > 0 || (e.slow || 0) > 0)) d = Math.round(d * (1 + player.javelinVuln));
     }
 
+    if (RX) { RS.splat = ''; const rm = ruleArrowMul(RX, e); if (rm !== 1) d = Math.round(d * rm); } // 0.19b Momentum / Sweet spot / Snare shot
     let isCrit = rng() < critNow(); // 0.18c2 crit cap
     if (bolt && ti === 0) isCrit = true;
     // 0.11a Thief: pickpocket extra crit, guaranteed blackjack crit, post-stealth backstab
@@ -3709,6 +3716,7 @@ function attack() {
       sfx(CAST[player.style] ? 'cast' : (isCrit ? 'crit' : 'hit'));
     }
     hurt(e, d, isCrit);
+    if (RX) RS.splat = '';
     if (ti === 0) player._fd = d; // 0.18d: primary hit for fusion hooks
     // 0.11e Rapid fire: every 5th attack adds a follow-up on the primary target
     if (ti === 0 && player.rapidFifth && player.hitN % 5 === 0 && e.hp > 0) {
@@ -3832,12 +3840,7 @@ function attack() {
       }
     }
     // magic splash
-    if (player.style === 'magic') {
-      for (const o of enemies) {
-        if (o !== e && o.hp > 0 && dist(o, e) < 40 + blastNow()) // 0.18c2 cap
-          hurt(o, Math.round(d * (player.splashMul || 0.48)), false); // 0.17b: magic splash radius 55->40. 0.8a: Fire Blast mastery 60%
-      }
-    }
+    if (player.style === 'magic') ruleSplash(RX, e, d, 40 + blastNow()); // 0.18c2 cap. 0.17b: radius 55->40. 0.8a: Fire Blast mastery 60%. 0.19b: Crowd surge
   });
   if (player.itemDarkbow && targets[0] && player.hitN % 6 === 0) {
     const t = targets[0];
@@ -3898,6 +3901,7 @@ function doDash() {
   }
   if (player.m.skirm4) player.ambush = 3;
   player.dashIframes = 0.28;
+  if (RULE_BUILD.rules) ruleDash(); // 0.19b Momentum +2
   player.invuln = 0.28;
   if (player.m && player.m.scoutC) player.trapArmed = 1;
   sfx('dash');
@@ -6024,6 +6028,7 @@ function bossHitPlayer(d) {
   if (player.bloodShield > 0) { const abs = Math.min(player.bloodShield, dmg); player.bloodShield -= abs; dmg -= abs; }
   if (dmg > 0 && dmg < minSwingDmg()) dmg = minSwingDmg();
   player.hp -= dmg;
+  if (dmg > 0 && RULE_BUILD.rules) ruleHit(); // 0.19b
   sfx('hurt');
   shake = Math.max(shake, 0.3);
   splatAt(player.x + frand(-6, 6), player.y - 22, dmg, 'hurt');
@@ -6042,6 +6047,7 @@ function enemyHitPlayer(d, src) {
   if (player.bloodShield > 0) { const abs = Math.min(player.bloodShield, dmg); player.bloodShield -= abs; dmg -= abs; }
   if (dmg > 0 && dmg < minSwingDmg()) dmg = minSwingDmg();
   player.hp -= dmg;
+  if (dmg > 0 && RULE_BUILD.rules) ruleHit(); // 0.19b
   sfx('hurt');
   player.invuln = Math.max(player.invuln, HIT_MERCY);
   shake = Math.max(shake, 0.22);
@@ -7798,15 +7804,15 @@ ATK_DEFS.thralls = { id: 'thralls', cls: 'none', type: 'summon', n: 'Thrall Summ
 // 0.19a re-tune (applied in hurt() by source; set from qa-0.19a-abillab.js: rank-5 share of damage aimed at ~12-30%). cards = tagged level-up cards, only offered while you hold the ability:
 // keep = the card keeps its old effect (it already works for any class); dmg = the card now adds that much ability damage.
 const ABILITIES = [
-  { id: 'harpoon', was: 'fisher',      tune: 1.80, cards: [] },
-  { id: 'log',     was: 'woodcutter',  tune: 1.35, cards: [{ n: 'Seasoned oak', text: 'Rolling log hits 15% harder.', dmg: 1.15, max: 2 }] },
-  { id: 'orbit',   was: 'runecrafter', tune: 0.78, cards: [{ n: 'Catalyse', text: 'Rune orbit hits 15% harder.', dmg: 1.15, max: 2 }] },
-  { id: 'knives',  was: 'thief',       tune: 2.20, cards: [{ n: 'Palm', keep: true, max: 3 }] },
-  { id: 'darts',   was: 'slayer',      tune: 1.90, cards: [{ n: 'On task', keep: true, text: 'Slayer darts deal +20% more to your current assignment.', max: 2 }] },
-  { id: 'snare',   was: 'hunter',      tune: 1.10, cards: [{ n: 'Boxer', text: 'Bird snares hit 15% harder.', dmg: 1.15, max: 2 }] },
-  { id: 'trail',   was: 'firemaker',   tune: 0.70, cards: [{ n: 'Hotter fires', keep: true, text: 'Fire trail and other ground fires deal 25% more damage.', max: 2 }, { n: 'Firestarter', text: 'Fire trail hits 15% harder.', dmg: 1.15, max: 2 }] },
-  { id: 'corpse',  was: 'necromancer', tune: 1.60, cards: [] },
-  { id: 'ward',    was: 'priest',      tune: 1.00, cards: [] },
+  { id: 'harpoon', was: 'fisher',      tune: 1.80, twist: { cls: 'melee',  n: 'Reel in',       text: 'hits pull targets 45px toward you, into your swing', pull: 45 }, cards: [] },
+  { id: 'log',     was: 'woodcutter',  tune: 1.35, twist: { cls: 'melee',  n: 'Battering log', text: 'knockback ×1.5, elites included', kb: 1.5 }, cards: [{ n: 'Seasoned oak', text: 'Rolling log hits 15% harder.', dmg: 1.15, max: 2 }] },
+  { id: 'orbit',   was: 'runecrafter', tune: 0.78, twist: { cls: 'melee',  n: 'Earth runes',   text: 'rune hits slow enemies 20% for 1s', slow: 0.20, t: 1 }, cards: [{ n: 'Catalyse', text: 'Rune orbit hits 15% harder.', dmg: 1.15, max: 2 }] },
+  { id: 'knives',  was: 'thief',       tune: 2.20, twist: { cls: 'ranged', n: 'Far throw',     text: 'knives use your Sweet spot (+25% on far targets)', reach: 150 }, cards: [{ n: 'Palm', keep: true, max: 3 }] },
+  { id: 'darts',   was: 'slayer',      tune: 1.90, twist: { cls: 'ranged', n: 'Task master',   text: '+1 dart every 3rd volley while an elite or mini boss is in reach', extra: 1, every: 3 }, cards: [{ n: 'On task', keep: true, text: 'Slayer darts deal +20% more to your current assignment.', max: 2 }] },
+  { id: 'snare',   was: 'hunter',      tune: 1.10, twist: { cls: 'ranged', n: 'Snare shot',    text: 'your arrows do +25% to snared enemies', vuln: 0.25, t: 2 }, cards: [{ n: 'Boxer', text: 'Bird snares hit 15% harder.', dmg: 1.15, max: 2 }] },
+  { id: 'trail',   was: 'firemaker',   tune: 0.70, twist: { cls: 'magic',  n: 'Brushfire',     text: 'trail burns spread to 1 more enemy on death', spread: 1 }, cards: [{ n: 'Hotter fires', keep: true, text: 'Fire trail and other ground fires deal 25% more damage.', max: 2 }, { n: 'Firestarter', text: 'Fire trail hits 15% harder.', dmg: 1.15, max: 2 }] },
+  { id: 'corpse',  was: 'necromancer', tune: 1.60, twist: { cls: 'magic',  n: 'Death splash',  text: 'enemies your splash kills leave a fresh corpse', corpse: 1 }, cards: [] },
+  { id: 'ward',    was: 'priest',      tune: 1.00, twist: { cls: 'magic',  n: 'Holy splash',   text: 'splash +20% on enemies inside your ground', mul: 1.20 }, cards: [] },
   { id: 'thralls', was: 'necromancer', tune: 3.50, cards: [{ n: 'Dark apprentice', keep: true, max: 2 }] }
 ];
 const ABIL_BY_ID = {};
@@ -7859,7 +7865,8 @@ function abilChoose() { // weighted pick of one ability you don't hold (favoured
 }
 function abilCard(A) {
   const D = ATK_DEFS[A.id], fav = abilFav(A.id), k = abilHeld().length + 1;
-  const c = [D.icon + ' ' + D.n + (fav ? ' ★' : ''), 'New ability (slot ' + k + '/' + ABIL_SLOT_LEVELS.length + ')' + (fav ? ' · ★ favoured by your class' : '') + ' · ' + D.desc(0), p => abilAdd(A.id)];
+  let tl = ''; try { tl = twistLine(A.id, player.style); } catch (e) { tl = ''; } // 0.19b
+  const c = [D.icon + ' ' + D.n + (fav ? ' ★' : ''), 'New ability (slot ' + k + '/' + ABIL_SLOT_LEVELS.length + ')' + (fav ? ' · ★ favoured by your class' : '') + ' · ' + D.desc(0) + (tl ? '<br><span class="twl">' + tl + '</span>' : ''), p => abilAdd(A.id)];
   c.atk = A.id; c.atkNew = false; c.abilNew = true; return c;
 }
 function abilFullCard(picks) { // pitch 3.4: with full slots the ability offer turns into a rank-up for a held ability, or Spoils once all are maxed
@@ -7929,6 +7936,133 @@ function abilBlurb(k) {
   const C = CLASS_DEFS[k]; if (!C || !abilOn()) return '';
   return '<br>🧩 Abilities: 2 slots (run levels 8 and 16) · favoured ' + C.favoured.map(id => ATK_DEFS[id].icon).join(' ');
 }
+
+/* ========== 0.19b CLASS RULES + FAVOURED TWISTS (pitch-0.19b.md §2; data tables + hooks, fail-safe) ========== */
+// Each class rule changes how you move or where you stand, and only touches your main weapon (main attack / signature):
+//   Melee  ⏩ Momentum    moving builds stacks; still drains them; dash +2; a hit costs 1 (max once per 0.5 s)
+//   Ranged 🎯 Sweet spot  far arrows hit harder (naps after 2.5 s still); arrows at point-blank range hit softer. Nearest-first targeting kept.
+//   Magic  💥 Crowd surge  splash hits harder the more enemies it catches (bound ones count double); naps after 2.5 s still
+// Favoured twists: ABILITIES[].twist, only for the ability's favoured class (Thrall Summon has none).
+// Fail-safe: optInit('rules') / optInit('twists') validate the tables; any runtime exception switches only that system off for the
+// session (noteErr + ?debug=1 shows "OPT rules: off") and the game plays as 0.19a2. No hook uses an RNG stream.
+const RULE_BUILD = { rules: true, twists: true };
+const CLASS_RULES = {
+  melee:  { kind: 'momentum', icon: '⏩', n: 'Momentum', line: 'keep moving to hit harder; getting hit costs a stack',
+            max: 5, buildT: 0.5, drain: 2, dash: 2, hitCost: 1, hitCd: 0.5, per: 0.04, bashPer: 0.04 },
+  ranged: { kind: 'sweet', icon: '🎯', n: 'Sweet spot', line: 'arrows hit far targets harder (+25%), point-blank ones softer (−20%)',
+            far: 0.6, farMul: 1.25, close: 70, closeMul: 0.8, closeFrom: 300, nap: 2.5 },
+  magic:  { kind: 'surge', icon: '💥', n: 'Crowd surge', line: 'splash hits harder the more it catches; bound enemies count double',
+            per: 0.05, cap: 0.40, bindW: 2, nap: 2.5, from: 300 }
+};
+const RS = { mom: 0, splat: '', splashing: false, fails: 0, stats: { momHits: 0, dashes: 0, far: 0, close: 0, surge: 0, tw: {} } };
+function validateRules() {
+  for (const k of ['melee', 'ranged', 'magic']) { const R = CLASS_RULES[k]; if (!R || !R.kind || !R.line) throw new Error('CLASS_RULES.' + k + ' missing'); }
+  const M = CLASS_RULES.melee, G = CLASS_RULES.ranged, C = CLASS_RULES.magic;
+  if (!(M.max >= 1 && M.max <= 10 && M.buildT > 0 && M.drain >= 0 && M.per >= 0 && M.per <= 0.1 && M.bashPer >= 0 && M.bashPer <= 0.1)) throw new Error('momentum numbers');
+  if (!(G.far > 0 && G.far < 1 && G.farMul >= 1 && G.farMul <= 1.6 && G.closeMul > 0 && G.closeMul <= 1 && G.close >= 0)) throw new Error('sweet spot numbers');
+  if (!(C.per >= 0 && C.per <= 0.1 && C.cap >= 0 && C.cap <= 0.6 && C.bindW >= 1 && (C.from || 0) >= 0)) throw new Error('surge numbers');
+  if (!(G.closeFrom >= 0)) throw new Error('sweet spot numbers');
+}
+function validateTwists() {
+  for (const A of ABILITIES) { const t = A.twist; if (!t) continue;
+    if (!t.n || !t.cls || !CLASS_DEFS[t.cls] || CLASS_DEFS[t.cls].favoured.indexOf(A.id) < 0) { noteErr('state', 'twist dropped: ' + A.id, 'twists'); A.twist = null; } }
+}
+if (RULE_BUILD.rules) optInit('rules', validateRules);
+if (RULE_BUILD.twists) optInit('twists', validateTwists);
+function rulesLive() { return RULE_BUILD.rules && !!OPT.rules && OPT.rules.ok && !!player; }
+function twistsLive() { return RULE_BUILD.twists && !!OPT.twists && OPT.twists.ok && !!player && abilOn(); }
+function ruleFail(name, e) { RS.fails++; if (OPT[name]) { OPT[name].ok = false; OPT[name].err = String(e && e.message || e); } noteErr('other', e, name); atkHudSig = ''; }
+function classRule() { return rulesLive() ? CLASS_RULES[player.style] || null : null; }
+function ruleAwake(R) { return (player.stillT || 0) < (R.nap || EVO_STILL); }
+// favoured twist of a held ability (null when not yours / not held / system off)
+function twistOf(id) {
+  if (!twistsLive()) return null;
+  try { const A = ABIL_BY_ID[id], t = A && A.twist; if (!t || t.cls !== player.style) return null; const a = atkOwned(id); return a && a.abil ? t : null; }
+  catch (e) { ruleFail('twists', e); return null; }
+}
+function twistNote(id) { const T = RS.stats.tw; T[id] = (T[id] || 0) + 1; }
+// ---- Momentum (Melee)
+function momK() { return Math.floor((player.mom || 0) + 1e-6); } // whole stacks (epsilon: 10 x 0.05 s must make 1 stack)
+function momStacks() { const R = classRule(); return R && R.kind === 'momentum' ? momK() : 0; }
+function ruleTick(dt) {
+  const R = classRule(); if (!R || R.kind !== 'momentum') return;
+  try { const m = (player.mom || 0) + (player.moving ? dt / R.buildT : -R.drain * dt); player.mom = m < 1e-6 ? 0 : Math.min(R.max, m); }
+  catch (e) { ruleFail('rules', e); }
+}
+function ruleHit() { // you took damage: Momentum loses a stack (throttled)
+  const R = classRule(); if (!R || R.kind !== 'momentum') return;
+  try { if (elapsed - (player._momHitAt != null ? player._momHitAt : -99) < R.hitCd) return; player._momHitAt = elapsed;
+    if ((player.mom || 0) > 0) { player.mom = Math.max(0, player.mom - R.hitCost); RS.stats.momHits++; } }
+  catch (e) { ruleFail('rules', e); }
+}
+function ruleDash() { const R = classRule(); if (!R || R.kind !== 'momentum') return; try { player.mom = Math.min(R.max, (player.mom || 0) + R.dash); RS.stats.dashes++; } catch (e) { ruleFail('rules', e); } }
+function ruleBashMul() { const R = classRule(); if (!R || R.kind !== 'momentum') return 1; const k = momK(); return k > 0 ? 1 + R.bashPer * k : 1; }
+// ---- per-attack context (computed once per main attack; null when nothing applies)
+function ruleCtx() {
+  const R = classRule(), out = { R, mom: 1, sweet: null, surge: null, snare: null, ward: null, corpse: null };
+  try {
+    if (R && R.kind === 'momentum') { const k = momK(); if (k > 0) out.mom = 1 + R.per * k; }
+    else if (R && R.kind === 'sweet') out.sweet = R;
+    else if (R && R.kind === 'surge' && ruleAwake(R) && elapsed >= (R.from || 0)) out.surge = R;
+    if (twistsLive() && abilAwake()) { out.snare = twistOf('snare'); out.ward = twistOf('ward'); out.corpse = twistOf('corpse'); }
+  } catch (e) { ruleFail('rules', e); return null; }
+  return (out.mom !== 1 || out.sweet || out.surge || out.snare || out.ward || out.corpse) ? out : null;
+}
+function sweetMul(R, e) { // 1 / farMul / closeMul for an arrow (or a Far-throw knife) hitting e; sets the hitsplat colour
+  const d = Math.hypot(e.x - player.x, e.y - player.y);
+  if (d > R.far * (player.range || 200) && ruleAwake(R)) { RS.splat = 'far'; RS.stats.far++; return R.farMul; }
+  if (d < R.close && elapsed >= R.closeFrom) { RS.splat = 'close'; RS.stats.close++; return R.closeMul; }
+  return 1;
+}
+function ruleArrowMul(X, e) { // main-attack hit multiplier (before crit)
+  let m = X.mom;
+  if (X.sweet) m *= sweetMul(X.sweet, e);
+  if (X.snare && (e.snaredT || 0) > elapsed) { m *= 1 + X.snare.vuln; twistNote('snare'); }
+  return m;
+}
+function inWard(o) { for (const z of atkZones) if (z.zk === 'ward' && z.life > 0 && Math.hypot(o.x - z.x, o.y - z.y) < z.r) return true; return false; }
+function surgeMul(R, e, rad) { // splash bonus for this blast: +per for each enemy caught beyond the first; bound ones count double
+  let n = 0;
+  for (const o of enemies) if (o !== e && o.hp > 0 && dist(o, e) < rad) n += (o.bindT || 0) > elapsed ? R.bindW : 1;
+  const b = Math.min(R.cap, R.per * Math.max(0, n - 1)); if (b > 0) RS.stats.surge++;
+  return 1 + b;
+}
+function ruleSplash(X, e, d, rad) { // magic splash with Crowd surge + Holy splash + Death splash (same loop as 0.19a2 when X is null)
+  const base = player.splashMul || 0.48;
+  if (!X) { for (const o of enemies) if (o !== e && o.hp > 0 && dist(o, e) < rad) hurt(o, Math.round(d * base), false); return; }
+  let sm = 1;
+  try { if (X.surge) sm = surgeMul(X.surge, e, rad); } catch (err) { ruleFail('rules', err); sm = 1; }
+  RS.splashing = !!X.corpse;
+  try {
+    for (const o of enemies) {
+      if (!(o !== e && o.hp > 0 && dist(o, e) < rad)) continue;
+      let sd = Math.round(d * base);
+      if (sm !== 1) sd = Math.round(sd * sm);
+      if (X.ward && inWard(o)) { sd = Math.round(sd * X.ward.mul); twistNote('ward'); }
+      hurt(o, sd, false);
+    }
+  } finally { RS.splashing = false; }
+}
+function ruleLine(R) { const f = R.kind === 'surge' ? R.from : R.kind === 'sweet' ? R.closeFrom : 0; return R.line + (f > 0 ? (R.kind === 'sweet' ? ' (softer from ' : ' (from ') + Math.floor(f / 60) + ':' + String(f % 60).padStart(2, '0') + ')' : ''); }
+function ruleBlurb(k) { const R = CLASS_RULES[k]; if (!R || !RULE_BUILD.rules || !optOn('rules')) return ''; return '<br>' + R.icon + ' <b>' + R.n + ':</b> ' + ruleLine(R); }
+function twistLine(id, cls) { // "★ Melee twist: Reel in · ..." (level-up card + pause menu); only for your class's favoured abilities
+  if (!RULE_BUILD.twists || !optOn('twists')) return '';
+  const A = ABIL_BY_ID[id], t = A && A.twist; if (!t || t.cls !== cls) return '';
+  return '★ ' + ((CLASS_INFO[cls] || {}).name || cls) + ' twist: ' + t.n + ' · ' + t.text;
+}
+function rulePauseHtml() {
+  const R = classRule(); if (!R) return '';
+  let x = R.icon + ' <b>' + R.n + ':</b> ' + ruleLine(R);
+  if (R.kind === 'momentum') x += ' · now ' + momK() + '/' + R.max;
+  return '<div class="pausebag-e rule-line">' + x + '</div>';
+}
+function momHudHtml() {
+  const R = classRule(); if (!R || R.kind !== 'momentum') return '';
+  const k = momK(); let h = '<div class="mompips" title="Momentum ' + k + '/' + R.max + '">';
+  for (let i = 0; i < R.max; i++) h += '<span class="mp' + (i < k ? ' on' : '') + '"></span>';
+  return h + '</div>';
+}
+function rulesDebug() { return { build: Object.assign({}, RULE_BUILD), opt: { rules: OPT.rules || null, twists: OPT.twists || null }, mom: player ? +(player.mom || 0).toFixed(2) : 0, stats: JSON.parse(JSON.stringify(RS.stats)), fails: RS.fails }; }
 // ---- evolutions for any held attack (signature or ability)
 function evoFor(a) { if (!a) return null; return EVOLUTIONS.find(E => E.from === a.id && (E.ability ? (!!a.abil && abilOn()) : E.cls === player.style)) || null; }
 function evoCount() { return ((player && player.atks) || []).filter(a => a.evo).length; }
@@ -7984,8 +8118,11 @@ function bounceTarget(D, skip, R) {
   return atkNearest(player.x, player.y, R, skip);
 }
 function castBounce(a, D) {
-  const r = a.rank - 1, R = D.reach || (atkRange() + (D.prio ? 60 : 0));
-  const n = (D.count ? D.count[r] : 1), dmg = atkDmg(D.mul[r], D.cd[r]);
+  const tw = RULE_BUILD.twists && (D.id === 'knives' || D.id === 'darts') ? twistOf(D.id) : null; // 0.19b Far throw / Task master
+  const r = a.rank - 1, R = (tw && tw.reach && D.reach ? Math.max(D.reach, tw.reach) : D.reach) || (atkRange() + (D.prio ? 60 : 0));
+  let n = (D.count ? D.count[r] : 1); const dmg = atkDmg(D.mul[r], D.cd[r]);
+  if (tw && tw.extra && ((a.twVol = (a.twVol || 0) + 1) % (tw.every || 1)) === 0) { for (const e of enemies) if (e.hp > 0 && !e.dead && (e.elite || e.mini) && Math.hypot(e.x - player.x, e.y - player.y) < R) { n += tw.extra; twistNote('darts'); break; } }
+  const sweetR = tw && tw.reach ? CLASS_RULES.ranged : null;
   const taken = []; let any = false;
   for (let k = 0; k < n; k++) {
     if (atkAxes.length >= AXE_CAP) break;
@@ -7995,6 +8132,7 @@ function castBounce(a, D) {
     const o = atkPool.axes.pop() || {};
     o.x = player.x; o.y = player.y; o.t = t; o.hitList = []; o.hitsLeft = D.hits[r]; o.id = D.id; o.bk = D.bk;
     o.dmg = dmg; o.life = 2.4; o.spin = 0; o.fade = 0; o.speed = D.speed || 520;
+    o.twSweet = !!(sweetR && rulesLive() && player.style === 'ranged'); // 0.19b Far throw: knives use the Sweet spot
     o.dmg0 = dmg; o.beh = D.beh || null; o.chain = (D.beh && D.beh.chain) || 0; o.chainMul = D.beh ? D.beh.chainMul : 0; o.chainR = D.beh ? D.beh.chainR : 0; // 0.18d
     atkAxes.push(o); any = true;
   }
@@ -8054,6 +8192,7 @@ function atkNoteKill(e) { // Necromancer corpses: a kill near a living thrall (o
   const D = ATK_DEFS.corpse;
   const ca = atkOwned('corpse'), near = (ca && ca.abil) ? Math.max(D.near, Math.min(220, (player.range || 0) * 0.9)) : D.near; // 0.19a
   let ok = Math.hypot(e.x - player.x, e.y - player.y) < near;
+  if (!ok && RS.splashing) { ok = true; twistNote('corpse'); } // 0.19b Death splash
   if (!ok && typeof thralls !== 'undefined') for (const th of thralls) if (th.hp > 0 && Math.hypot(e.x - th.x, e.y - th.y) < D.near) { ok = true; break; }
   if (!ok) return;
   if (atkCorpses.length >= 8) atkCorpses.shift();
@@ -8061,7 +8200,7 @@ function atkNoteKill(e) { // Necromancer corpses: a kill near a living thrall (o
 }
 // ---- pulse (old aura engine): Shield bash cone toward the nearest enemy, with knockback
 function castPulse(a, D) {
-  const r = a.rank - 1, R = D.rad[r];
+  const r = a.rank - 1, bm = RULE_BUILD.rules ? ruleBashMul() : 1, R = bm !== 1 ? D.rad[r] * bm : D.rad[r]; // 0.19b Momentum: bigger bash
   const t = atkNearest(player.x, player.y, R + 20);
   if (!t) return false;
   const ang = Math.atan2(t.y - player.y, t.x - player.x);
@@ -8119,8 +8258,8 @@ function atkIgnite(e, dps) { // 0.17b Fire trail: its own burn channel (stacks w
 function atkTrailSpread(e) { // a trail-burning enemy that dies passes its burn to up to 2 neighbours
   if (!e || !atkOwned('trail')) return;
   const dps = (e.tburn || 0) > 0 ? e.tburnDps : ((e.burn || 0) > 0 ? (player._trailBurn || 0) : 0); if (!(dps > 0)) return; // 0.17b: your own fires feed the trail
-  const D = ATK_DEFS.trail; let n = 0;
-  for (const o of enemies) { if (n >= D.spread) break; if (o === e || o.hp <= 0 || o.dead || (o.tburn || 0) > 0) continue; if (Math.hypot(o.x - e.x, o.y - e.y) > D.spreadR) continue; atkIgnite(o, dps); n++; window.__tspreads = (window.__tspreads || 0) + 1; }
+  const D = ATK_DEFS.trail; let n = 0; const tw = RULE_BUILD.twists ? twistOf('trail') : null, lim = D.spread + (tw && tw.spread ? tw.spread : 0); // 0.19b Brushfire
+  for (const o of enemies) { if (n >= lim) break; if (o === e || o.hp <= 0 || o.dead || (o.tburn || 0) > 0) continue; if (Math.hypot(o.x - e.x, o.y - e.y) > D.spreadR) continue; atkIgnite(o, dps); n++; if (n > D.spread) twistNote('trail'); window.__tspreads = (window.__tspreads || 0) + 1; }
 }
 function updateZones(dt) {
   for (let i = atkZones.length - 1; i >= 0; i--) {
@@ -8134,7 +8273,8 @@ function updateZones(dt) {
       if (!z.trig) for (const e of enemies) if (e.hp > 0 && !e.dead && !e.boss && Math.hypot(e.x - z.x, e.y - z.y) < z.r + (e.r || 0) * 0.6) { hit = e; break; }
       if (!hit && !z.trig) continue; // 0.18d: z.trig = set off by a Chinchompa chain
       z.armed = false; z.life = 0.35;
-      for (const e of enemies) if (e.hp > 0 && !e.dead && Math.hypot(e.x - z.x, e.y - z.y) < z.blast + (e.r || 0) * 0.5) { atkHit(e, z.dmg, 'snare'); atkRoot(e, z.root); }
+      const snTw = RULE_BUILD.twists ? twistOf('snare') : null; // 0.19b Snare shot
+      for (const e of enemies) if (e.hp > 0 && !e.dead && Math.hypot(e.x - z.x, e.y - z.y) < z.blast + (e.r || 0) * 0.5) { atkHit(e, z.dmg, 'snare'); atkRoot(e, z.root); if (snTw) e.snaredT = elapsed + Math.max(snTw.t, z.root || 0); }
       blastAt(z.x, z.y, z.blast, '#8fbc6a');
       optCall('evolve', () => { featAdd('springs'); if (z.beh && z.beh.chain) evoSnareChain(z); }, 0); // 0.18d
       continue;
@@ -8174,6 +8314,7 @@ function castLine(a, D) {
     const l = atkPool.lines.pop() || {};
     l.id = D.id; l.lk = D.lk; l.x = player.x; l.y = player.y; l.ux = Math.cos(aa); l.uy = Math.sin(aa); l.a = aa;
     l.v = D.speed; l.go = 0; l.max = D.range[r]; l.w = Array.isArray(D.w) ? D.w[r] : D.w; l.dmg = dmg; l.kb = D.kb || 0; l.hit = l.hit || []; l.hit.length = 0; l.fade = 0;
+    l.twPull = 0; if (RULE_BUILD.twists) { const tw = twistOf(D.id); if (tw && tw.pull) l.twPull = tw.pull; if (tw && tw.kb && l.kb) { l.kb = l.kb * tw.kb; twistNote('log'); } } // 0.19b twists
     l.ret = 0; l.reel = 0; l.split = 0; l.fan = 0; l.splitMul = 0; l.fire = null; l.fireGo = 0; // 0.18d
     if (D.beh) { l.ret = D.beh.returns || 0; l.reel = D.beh.reel || 0; l.split = D.beh.split || 0; l.fan = D.beh.fan || 0; l.splitMul = D.beh.splitMul || 0; }
     if (D.lk === 'log' && player.fusion) l.fire = optCall('fusion', () => fusBeh('logFire'), null);
@@ -8200,6 +8341,7 @@ function updateLines(dt) {
       if (l.hit.indexOf(e) >= 0) continue;
       l.hit.push(e);
       const lc = atkHit(e, l.dmg, l.id);
+      if (l.twPull && e.hp > 0 && !e.dead && !e.boss) { const dd = Math.hypot(e.x - player.x, e.y - player.y) || 1, pl = Math.min(l.twPull * (e.mini ? 0.5 : 1), Math.max(0, dd - (player.r || 12) - (e.r || 10))); if (pl > 0) { e.x -= (e.x - player.x) / dd * pl; e.y -= (e.y - player.y) / dd * pl; twistNote('harpoon'); } } // 0.19b Reel in
       if (l.kb) atkPush(e, l.ux, l.uy, l.kb);
       if (l.reel || l.split) optCall('evolve', () => evoLineHit(l, e, lc), 0); // 0.18d
     }
@@ -8224,6 +8366,7 @@ function updateOrbit(dt, a) {
       if ((e.orbT || 0) > elapsed) continue;
       e.orbT = elapsed + D.hitCd;
       atkHit(e, fire ? Math.round(dmg * D.fireMul) : dmg, 'orbit');
+      if (RULE_BUILD.twists && !e.boss) { const tw = twistOf('orbit'); if (tw) { e.earthT = elapsed + tw.t; e.earthS = tw.slow; twistNote('orbit'); } } // 0.19b Earth runes
       if (!fire) { const ex = e.x - player.x, ey = e.y - player.y, d = Math.hypot(ex, ey) || 1; atkPush(e, ex / d, ey / d, D.push * pushK); }
     }
   }
@@ -8271,7 +8414,9 @@ function updateAttacks(dt) {
       o.x = o.t.x; o.y = o.t.y;
       let dmg = o.dmg;
       if (o.id === 'darts' && (o.t.mini || o.t.boss || o.t.elite || (typeof isTaskEnemy === 'function' && isTaskEnemy(o.t)))) dmg = Math.round(dmg * (ATK_DEFS.darts.bonus + ((player.taskCard && typeof isTaskEnemy === 'function' && isTaskEnemy(o.t)) ? player.taskCard : 0))); // 0.19a On task
+      if (o.twSweet && o.id === 'knives') { RS.splat = ''; const sm = sweetMul(CLASS_RULES.ranged, o.t); if (sm !== 1) { dmg = Math.round(dmg * sm); twistNote('knives'); } }
       const crit = atkHit(o.t, dmg, o.id);
+      if (o.twSweet) RS.splat = '';
       if (o.id === 'knives' && rng() < ATK_DEFS.knives.pocket) pickpocketCoins(crit);
       o.hitList.push(o.t);
       o.hitsLeft--;
@@ -8406,6 +8551,7 @@ function atkHudHtml() { // 0.19a: signature slot + 2 ability slots (rank pips; �
   const slots = atkSlots();
   let h = '';
   const sg = owned.find(a => !a.abil);
+  try { h += momHudHtml(); } catch (e) { /* HUD only */ } // 0.19b Momentum pips (absolute, under the cells)
   if (sg) h += atkHudCell(sg);
   else if (slots > 0) h += '<div class="atks open" title="Open attack slot">+</div>';
   else h += '<div class="atks lock" title="Unlocks at level ' + ATK_SLOT_LEVELS[0] + '">🔒<br>Lv' + ATK_SLOT_LEVELS[0] + '</div>';
@@ -8421,7 +8567,7 @@ function atkHudHtml() { // 0.19a: signature slot + 2 ability slots (rank pips; �
 function renderAtkHud(force) {
   const el = $('atkHud');
   if (!el || !playing || !player) return;
-  const sig = atkSlots() + '/' + abilSlots() + '|' + (player.atks || []).map(a => a.id + a.rank + (a.abil && !abilLive(a) ? 'z' : '')).join(',') + '|' + (player._evoSig || '') + (abilOn() ? '' : 'X');
+  const sig = atkSlots() + '/' + abilSlots() + '|' + (player.atks || []).map(a => a.id + a.rank + (a.abil && !abilLive(a) ? 'z' : '')).join(',') + '|' + (player._evoSig || '') + (abilOn() ? '' : 'X') + (RULE_BUILD.rules ? '|m' + momStacks() : '');
   if (force || sig !== atkHudSig) { el.innerHTML = atkHudHtml(); atkHudSig = sig; }
   if (force || elapsed - atkHudAt > 0.25 || atkHudAt < 0) {
     atkHudAt = elapsed;
@@ -8434,6 +8580,7 @@ function renderAtkHud(force) {
 function pauseAtkHtml() {
   let h = '<div class="pausebag pauseatk"><div class="pausebag-h">Attacks</div>';
   h += '<div class="pausebag-i"><span class="pausebag-ic">⚔</span><div><div class="pausebag-n">' + (player.attackName || 'Main attack') + '</div><div class="pausebag-d">Class main attack (always on).</div></div></div>';
+  try { h += rulePauseHtml(); } catch (e) { noteErr('other', e, 'rules pause'); } // 0.19b
   const owned = player.atks || [];
   const slots = atkSlots();
   const row = (a, tag) => {
@@ -8450,7 +8597,7 @@ function pauseAtkHtml() {
   if (abilOn()) { // 0.19a: 2 ability slots
     const ab = owned.filter(a => a.abil), n = abilSlots();
     for (let i = 0; i < ABIL_SLOT_LEVELS.length; i++) {
-      if (ab[i]) h += row(ab[i], 'Ability' + (abilFav(ab[i].id) ? ' ★' : '') + ' · ');
+      if (ab[i]) { let tl = ''; try { tl = twistLine(ab[i].id, player.style); } catch (e) { tl = ''; } h += row(ab[i], 'Ability' + (abilFav(ab[i].id) ? ' ★' : '') + ' · ' + (tl ? tl + ' · ' : '')); }
       else if (i < n) h += '<div class="pausebag-e">Open ability slot ' + (i + 1) + ' · ability cards show up at level-ups</div>';
       else h += '<div class="pausebag-e">🔒 Ability slot ' + (i + 1) + ' unlocks at level ' + ABIL_SLOT_LEVELS[i] + '</div>';
     }
@@ -8793,6 +8940,7 @@ function update(dt) {
   // 0.11e Granite skin: track time spent standing still
   if (player.moving) player.stillT = 0;
   else player.stillT = (player.stillT || 0) + dt;
+  if (RULE_BUILD.rules) ruleTick(dt); // 0.19b Momentum
   if (!plantHinted && plantedK() >= 0.5) { plantHinted = true; toast('⚠ Planted: the horde closes in. Keep moving!'); } // 0.18b
   afkTick(dt); // 0.18c AFK record
 
@@ -8876,7 +9024,7 @@ function update(dt) {
     } else e._tgt = null;
     let edx = tx - e.x, edy = ty - e.y;
     let ed = Math.hypot(edx, edy) || 1;
-    let sp = e.speed * (e.slow > 0 ? 0.38 : e.chill > 0 ? 0.75 : 1);
+    let sp = e.speed * (e.slow > 0 ? 0.38 : e.chill > 0 ? 0.75 : (e.earthT > elapsed ? 1 - (e.earthS || 0) : 1)); // 0.19b Earth runes
     if (e.freezeT > 0 || e.root > 0) sp = 0;
     if (e.boss && e.atk) sp = 0;
     e.slow = Math.max(0, (e.slow || 0) - dt);
@@ -8953,6 +9101,7 @@ function update(dt) {
       if (minContact > 0 && dmg < minContact && e.damage > 0) dmg = minContact;
       player._slayerTaken = 0;
       player.hp -= dmg;
+      if (dmg > 0 && RULE_BUILD.rules) ruleHit(); // 0.19b Momentum: a hit costs a stack
       if (e.elite && elapsed >= WOUND_AT) player.woundT = woundTime(); // 0.18b Wounded: heals x0.5 (0.18c: eased by Fortitude)
       sfx('hurt');
       if (Math.random() < 0.08) shake = Math.max(shake, 0.12);

@@ -24,6 +24,7 @@ Test link: Prototype 0.17a (one signature attack per class at level 5, shared po
 Test link: 0.18d (Phase 1 evolutions + fusions)
 Test link: 0.19a (three classes + ability pool)
 Test link: 0.19a2 (discarded items deleted instantly)
+0.19b on test: class rules (Momentum, Sweet spot, Crowd surge) + 9 favoured-ability twists.
 Last checked: 2026-11-06 14:08 America/Chicago
 
 Play it at https://hatchetnlette.github.io/Last-Stand/
