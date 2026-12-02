@@ -26,6 +26,7 @@ Test link: 0.19a (three classes + ability pool)
 Test link: 0.19a2 (discarded items deleted instantly)
 0.19b on test: class rules (Momentum, Sweet spot, Crowd surge) + 9 favoured-ability twists.
 0.19b1 on test: run passives batch 1 (Slayer contract, Cursed totem, Agility, Vengeance) as a bonus 4th level-up card.
+0.19b2 on test: 3-branch mastery trees (Signature / Abilities / Footwork, pick-one-of-two tiers, 20/45/90 renown, skill gates 3/10/20) + health-per-kill upgrades now give regen.
 Last checked: 2026-11-06 14:08 America/Chicago
 
 Play it at https://hatchetnlette.github.io/Last-Stand/
