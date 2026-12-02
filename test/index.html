@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0c1410">
-<title>Last Stand — Prototype 0.19b</title>
+<title>Last Stand — Prototype 0.19b1</title>
 <style>
 :root{
   --bg:#0c1410;--panel:#1a2a20;--gold:#e8c56a;--ink:#f3efe0;--muted:#a8b5a0;
@@ -77,6 +77,9 @@ body.playing #atkHud{display:flex}
 #atkHud .mompips .mp.on{background:#ffb347;border-color:#ffd27a}
 .choice .twl{color:#ffe08a}
 .pausebag-e.rule-line{color:#ffe08a}
+.pausebag-e.pv-line{color:#e0c8ff}
+.choice.pvcard{border-color:#9a7ad0}
+.pill.pvtot{letter-spacing:-2px}
 #atkHud .atks.open{border-style:dashed;border-color:#8a9a78;color:#c8d8b0;font-size:15px}
 #atkHud .atks.lock{opacity:0.55;font-size:10px;color:#a8b5a0}
 #atkHud .pips{display:flex;gap:1px;margin-top:3px}
@@ -375,7 +378,7 @@ body.bagging #dpsMeter{pointer-events:none}
 <div id="overlay">
   <div class="panel menu-tight" id="panel">
     <h1>LAST STAND</h1>
-    <div class="small">A RuneScape-flavored horde survivor · Prototype 0.19b</div><!-- 0.13b: bag tooltips + pause-bag, food is passive gear, late hits have a small floor so trash is never zero-threat. 0.13a: long-haul foundations (freeze fix, orb/chest caps, trash scale after 5:00, gold rounding). 0.12c: unique unequip + item-chest banner; 0.12b: after a dragon kill, death is resolved before a level-up or bag sheet so the run can actually end and a new run can start. 0.12a: live DPS meter, hitsplats, goal text, minimap, clearer spell shapes. 0.11e: level-up cards that copied a generic stat were reworked; picker skips same-stat pairs and used one-shot cards. 0.11d: thrall HP scales with run time; 0.11c: Penance horn; 0.11b: synth SFX; 0.11a: new classes; 0.10a: items + 5-slot bag -->
+    <div class="small">A RuneScape-flavored horde survivor · Prototype 0.19b1</div><!-- 0.13b: bag tooltips + pause-bag, food is passive gear, late hits have a small floor so trash is never zero-threat. 0.13a: long-haul foundations (freeze fix, orb/chest caps, trash scale after 5:00, gold rounding). 0.12c: unique unequip + item-chest banner; 0.12b: after a dragon kill, death is resolved before a level-up or bag sheet so the run can actually end and a new run can start. 0.12a: live DPS meter, hitsplats, goal text, minimap, clearer spell shapes. 0.11e: level-up cards that copied a generic stat were reworked; picker skips same-stat pairs and used one-shot cards. 0.11d: thrall HP scales with run time; 0.11c: Penance horn; 0.11b: synth SFX; 0.11a: new classes; 0.10a: items + 5-slot bag -->
     <p>Beyond the old frontier, the dead are stirring. Survive, gather XP, and extract at the shrine after the first dragon. Death keeps half your coins.</p>
     <p><b>Move</b> left side / WASD · <b>Combat</b> auto · <b>Dash</b> Space · <b>Special</b> on cooldown.</p>
     <!-- 0.9c: class dropdown (keeps Shop/Training/Mastery on-screen on small phones) -->
@@ -3530,7 +3533,7 @@ function spawn(forceElite = false) {
     cd: randIn('spawn', 0.6, 1.6), windup: 0, windT: 0, slamT: 0, losT: 0, los: false, // 0.7c: attack state
     dead: false
   });
-  { const ne = enemies[enemies.length - 1]; if (ne.elite && elapsed >= HUNTED_AT) ne.speed *= HUNTED_SPEED; } // 0.18b Hunted
+  { const ne = enemies[enemies.length - 1]; if (ne.elite && elapsed >= HUNTED_AT) ne.speed *= HUNTED_SPEED; if (PV_BUILD.on) pvTotemScale(ne); } // 0.18b Hunted. 0.19b1 Cursed totem
   if (t === 5 && elapsed >= 2700 && enemies.length < liveCap()) { // 0.16a: 45:00+ chargers come in pairs
     const last = enemies[enemies.length - 1];
     enemies.push(Object.assign({}, last, { x: last.x + randIn('spawn', -70, 70), y: last.y + randIn('spawn', -70, 70), cs: 0, cd: last.cd + 0.4 }));
@@ -3715,7 +3718,9 @@ function attack() {
       const CAST = { ranged:1, magic:1, hunter:1, necromancer:1, runecrafter:1, priest:1, firemaker:1, fisher:1 };
       sfx(CAST[player.style] ? 'cast' : (isCrit ? 'crit' : 'hit'));
     }
+    let pvD0 = 0; if (ti === 0 && PV_BUILD.on) { const vm = pvVengMul(isCrit); if (vm !== 1) { pvD0 = d; d = Math.round(d * vm); } } // 0.19b1 Vengeance: first target only, never a crit
     hurt(e, d, isCrit);
+    if (pvD0) d = pvD0; // splash, follow-ups and fusion hooks use the normal hit
     if (RX) RS.splat = '';
     if (ti === 0) player._fd = d; // 0.18d: primary hit for fusion hooks
     // 0.11e Rapid fire: every 5th attack adds a follow-up on the primary target
@@ -4341,6 +4346,7 @@ function onSlayerKill(e) {
     if (player.m && player.m.taskC) {
       openChest({ x: player.x, y: player.y - 20, rolls: 1 }, null, false);
     }
+    if (PV_BUILD.on) pvSharedDone(); // 0.19b1 contract reward on the shared task
     rollSlayerTask();
   }
 }
@@ -4645,7 +4651,8 @@ function doSlayerStrike() {
 }
 
 function onEnemyKilled(e) {
-  if (player.style === 'slayer' || atkOwned('darts')) onSlayerKill(e); // 0.19a: task kills count for whoever holds Slayer darts
+  if (player.style === 'slayer' || atkOwned('darts')) { if (!(PV_BUILD.on && pvDartsBlocked())) onSlayerKill(e); } // 0.19a: task kills count for whoever holds Slayer darts
+  if (PV_BUILD.on) pvKill(e); // 0.19b1 Slayer contract
   if (player.style === 'runecrafter' && player.m && player.m.ess4) grantEssence(3);
   if (e && e.wither) e.wither = 0;
 }
@@ -5890,7 +5897,8 @@ function renderBuffs() {
   if (thralls.length) h += '<div class="pill">💀 ×' + thralls.length + '</div>';
   if (traps.length) h += '<div class="pill">📦 ×' + traps.length + '</div>';
   if ((player.style === 'slayer' || atkOwned('darts')) && player.slayerTask) // 0.19a
-    h += '<div class="pill">📜 ' + player.slayerTask.name + ' ' + player.slayerTask.have + '/' + player.slayerTask.need + (player.fusion ? optCall('fusion', () => fusTaskPill(), '') : '') + '</div>';
+    h += '<div class="pill">📜 ' + player.slayerTask.name + ' ' + player.slayerTask.have + '/' + player.slayerTask.need + (player.fusion ? optCall('fusion', () => fusTaskPill(), '') : '') + (PV_BUILD.on ? optCall('passives', () => pvDartsTag(), '') : '') + '</div>';
+  if (PV_BUILD.on) h += optCall('passives', () => pvPills(), ''); // 0.19b1
   if ((player.huntBuff || 0) > 0) h += '<div class="pill">🦅 ' + player.huntBuff.toFixed(1) + 's</div>';
   if (player.style === 'runecrafter') {
     const r = player.runes || {};
@@ -6029,6 +6037,7 @@ function bossHitPlayer(d) {
   if (dmg > 0 && dmg < minSwingDmg()) dmg = minSwingDmg();
   player.hp -= dmg;
   if (dmg > 0 && RULE_BUILD.rules) ruleHit(); // 0.19b
+  if (dmg > 0 && PV_BUILD.on) pvHit(); // 0.19b1 Vengeance
   sfx('hurt');
   shake = Math.max(shake, 0.3);
   splatAt(player.x + frand(-6, 6), player.y - 22, dmg, 'hurt');
@@ -6048,6 +6057,7 @@ function enemyHitPlayer(d, src) {
   if (dmg > 0 && dmg < minSwingDmg()) dmg = minSwingDmg();
   player.hp -= dmg;
   if (dmg > 0 && RULE_BUILD.rules) ruleHit(); // 0.19b
+  if (dmg > 0 && PV_BUILD.on) pvHit(); // 0.19b1 Vengeance
   sfx('hurt');
   player.invuln = Math.max(player.invuln, HIT_MERCY);
   shake = Math.max(shake, 0.22);
@@ -7463,7 +7473,7 @@ function evoInject(picks) {
   if (F) put(fusCard(F));
   return out;
 }
-function pickUpgrades() { let p = pickUpgrades0(); if (optOn('abilities')) p = optCall('abilities', () => abilInject(p), p); return (optOn('evolve') || optOn('fusion')) ? evoInject(p) : p; }
+function pickUpgrades() { let p = pickUpgrades0(); if (optOn('abilities')) p = optCall('abilities', () => abilInject(p), p); p = (optOn('evolve') || optOn('fusion')) ? evoInject(p) : p; return PV_BUILD.on ? pvInject(p) : p; } // 0.19b1 passives
 function evoAfterPick(picks, u) { // a skipped Evolve / Fuse card comes back after 3 levels
   if (!picks || !player) return;
   if (picks.some(c => c && c.evo) && !(u && u.evo)) player.evoSkipUntil = player.level + EVO_SKIP_LEVELS;
@@ -8063,6 +8073,203 @@ function momHudHtml() {
   return h + '</div>';
 }
 function rulesDebug() { return { build: Object.assign({}, RULE_BUILD), opt: { rules: OPT.rules || null, twists: OPT.twists || null }, mom: player ? +(player.mom || 0).toFixed(2) : 0, stats: JSON.parse(JSON.stringify(RS.stats)), fails: RS.fails }; }
+
+/* ========== 0.19b1 RUN PASSIVES, BATCH 1 (pitch-0.19b.md §2B; data table + hooks, fail-safe) ========== */
+// Level-up cards that change how you play a run. Temporary (gone at run end), never in the tree, no new buttons.
+// Offers: at most 1 per hand, as a 4th card next to the normal 3 (so skipping it = the exact 0.19b hand), PV_OFFER.chance per level-up
+// (own hash: no game RNG stream moves); never next to an Evolve / Fuse card; a maxed passive isn't shown; none in the first 3 level-ups.
+// Fail-safe: optInit('passives') validates the table; any runtime exception switches passives off for the session
+// (noteErr + ?debug=1 "OPT passives: off"): totem stops scaling new spawns, XP x1, no bursts, no doubled hits, no tasks.
+const PV_BUILD = { on: true };
+const PV_OFFER = { chance: 0.25, from: 4, slot1: 0, extra: 1 }; // from = your level before the level-up (4 -> first offer on the 4th level-up)
+const PASSIVES = [
+  { id: 'contract', name: 'Slayer contract', icon: '📜', max: 1, fromLevel: 4,
+    tasks: [ { kind: 0, name: 'Goblins', n: 30 }, { kind: 1, name: 'Skeletons', n: 24 }, { kind: 2, name: 'Hill giants', n: 14 }, { kind: 3, name: 'Elites', n: 6 }, { kind: 4, name: 'Cultists', n: 20 } ],
+    scale: 1.7, gap: 45, hands: 5,
+    text: r => 'Kill tasks (like 30 goblins) while on the move. Each one done = a free card pick (max 5/run).' },
+  { id: 'totem', name: 'Cursed totem', icon: '💀', max: 3, fromLevel: 6, hp: 0.15, dmg: 0.10, xp: 0.25,
+    text: r => 'Enemies +' + Math.round(0.15 * 100) + '% HP, +' + Math.round(0.10 * 100) + '% damage; you +' + Math.round(0.25 * 100) + '% XP. Stack ' + (r + 1) + '/3, can\'t be removed.' },
+  { id: 'agility', name: 'Agility', icon: '🏃', max: 2, fromLevel: 4, need: [5, 4], dur: [1.5, 2], burst: 0.20, cap: 0.55, reset: 0.3,
+    text: r => r === 0 ? 'Move nonstop for 5s: +' + Math.round(0.20 * 100) + '% speed for 1.5s (past the cap, max +' + Math.round(0.55 * 100) + '%).'
+                       : 'Rank 2: burst every 4s, lasts 2s.' },
+  { id: 'veng', name: 'Vengeance', icon: '⚡', max: 1, fromLevel: 4, mul: 2, cd: 3,
+    text: r => 'After you get hit, your next main attack hits ×2 (one target, never a crit). Once per 3s; not while standing still.' }
+];
+const PV_BY_ID = {}; for (const R of PASSIVES) PV_BY_ID[R.id] = R;
+const PVS = { fails: 0, stats: { offers: 0, taken: {}, tasks: 0, hands: 0, napKills: 0, bursts: 0, burstT: 0, vgCharge: 0, vgUse: 0, vgSkipCrit: 0, totemSpawns: 0 } };
+function validatePassives() {
+  const seen = {};
+  for (const R of PASSIVES) {
+    if (!R.id || !R.name || !R.icon || typeof R.text !== 'function' || seen[R.id]) throw new Error('PASSIVES row ' + R.id);
+    if (!(R.max >= 1 && R.max <= 5 && R.fromLevel >= 1)) throw new Error('PASSIVES limits ' + R.id);
+    seen[R.id] = 1;
+    if (UPGRADE_MAX[R.name] === undefined) UPGRADE_MAX[R.name] = R.max; // pick limits live in the shared table (maxed -> Spoils)
+  }
+  const C = PV_BY_ID.contract, T = PV_BY_ID.totem, A = PV_BY_ID.agility, V = PV_BY_ID.veng;
+  if (!C || !(C.tasks.length >= 2 && C.gap >= 0 && C.hands >= 1 && C.hands <= 10)) throw new Error('contract numbers');
+  if (!T || !(T.hp >= 0 && T.hp <= 0.5 && T.dmg >= 0 && T.dmg <= 0.5 && T.xp >= 0 && T.xp <= 1)) throw new Error('totem numbers');
+  if (!A || !(A.burst > 0 && A.burst <= 0.4 && A.cap >= 0.40 && A.cap <= 0.7 && A.need.length >= A.max && A.dur.length >= A.max)) throw new Error('agility numbers');
+  if (!V || !(V.mul >= 1 && V.mul <= 3 && V.cd >= 1)) throw new Error('vengeance numbers');
+  if (!(PV_OFFER.chance >= 0 && PV_OFFER.chance <= 1)) throw new Error('offer numbers');
+}
+if (PV_BUILD.on) optInit('passives', validatePassives);
+function pvLive() { return PV_BUILD.on && !!OPT.passives && OPT.passives.ok && !!player; }
+function pvFail(e) { PVS.fails++; if (OPT.passives) { OPT.passives.ok = false; OPT.passives.err = String(e && e.message || e); } noteErr('other', e, 'passives'); }
+function pvSt() { let p = player.pv; if (!p) p = player.pv = { task: null, nextAt: 0, hands: 0, due: 0, lastHand: -1e9, flowT: 0, stopT: 0, burst: 0, vg: false, vgAt: -1e9 }; return p; }
+function pvRank(id) { const R = PV_BY_ID[id]; return R ? cardPicks(R.name) : 0; }
+function pvHas(id) { return pvLive() && pvRank(id) > 0; }
+function pvNapping() { return (player.stillT || 0) >= EVO_STILL; }
+function pvHash(k) { return mix32(Math.imul((runSeed | 0) + 29, 389) ^ mix32(((player && player.level) | 0) * 2741 + k * 6007 + 9973)) / 4294967296; } // own hash: never touches a game RNG stream
+// ---- level-up offers
+function pvCard(R) {
+  const r = pvRank(R.id), lim = cardLimit(pvCardRow(R));
+  if (r >= lim) { capMark('card:' + R.name); return spoilsCard(pvCardRow(R)); }
+  const c = [R.icon + ' ' + R.name + (R.max > 1 ? ' (' + (r + 1) + '/' + R.max + ')' : ''), 'Run passive · ' + R.text(r), p => pvTake(R.id)];
+  c.pv = R.id; return c;
+}
+function pvCardRow(R) { return [R.name, '', null, 'pv']; } // the shape cardLimit()/spoilsCard() expect
+function pvEligible() { const lv = ((player.level | 0) - 1); return PASSIVES.filter(R => lv >= R.fromLevel); }
+function pvInject(picks) {
+  if (!pvLive() || !Array.isArray(picks) || picks.length < 3) return picks;
+  try {
+    if (((player.level | 0) - 1) < PV_OFFER.from) return picks;
+    if (PV_OFFER.extra) { if (picks.length !== 3 || picks.some(u => !u || u.evo || u.fuse || u.pv)) return picks; } // extra mode: a 4th card, never next to Evolve / Fuse
+    else if (picks.some(u => !u || u.evo || u.fuse || u.abilFull || u.pv)) return picks; // abilities / Evolve / Fuse keep their slots
+    let slot = PV_OFFER.extra ? 3 : 2;
+    if (PV_OFFER.extra) {} else // generic slot (a class card sitting there stays)
+    if (picks[2].atk) { // the attack / rank-up card keeps the generic slot; PV_OFFER.slot1 lets the passive take the 2nd class card instead
+      if (!PV_OFFER.slot1 || picks[1].atk || picks[0].atk) return picks; slot = 1;
+    } else if (picks.some(u => u.atk) || picks[2][3]) return picks;
+    let st = player._pvOff;
+    if (!st || st.lv !== player.level) { // decide once per level
+      let id = null;
+      if (pvHash(1) < PV_OFFER.chance) {
+        const el = pvEligible(); const open = el.filter(R => pvRank(R.id) < R.max);
+        const pool = open.length ? open : (PV_OFFER.extra ? [] : el); // extra mode: no Spoils filler card
+        if (pool.length) id = pool[Math.floor(pvHash(2) * pool.length) % pool.length].id;
+      }
+      st = player._pvOff = { lv: player.level, id };
+      if (id) PVS.stats.offers++;
+    }
+    if (!st.id) return picks;
+    if (PV_OFFER.extra && pvRank(st.id) >= PV_BY_ID[st.id].max) return picks; // extra mode: a maxed passive just isn't shown
+    const out = picks.slice(); out[slot] = pvCard(PV_BY_ID[st.id]); return out;
+  } catch (e) { pvFail(e); return picks; }
+}
+function pvTake(id) {
+  try {
+    const R = PV_BY_ID[id]; if (!R || !pvLive() || pvRank(id) >= R.max) return; // pick limit (the offer already turns a maxed one into Spoils)
+    player.cardN = player.cardN || {}; player.cardN[R.name] = (player.cardN[R.name] || 0) + 1;
+    PVS.stats.taken[id] = (PVS.stats.taken[id] || 0) + 1;
+    const p = pvSt();
+    if (id === 'contract' && !pvShared()) pvNewTask();
+    floats.push({ x: player.x, y: player.y - 40, text: R.icon + ' ' + R.name, life: 1.3, vy: -28, color: '#e0c8ff' });
+  } catch (e) { pvFail(e); }
+}
+// ---- 📜 Slayer contract
+function pvShared() { return !!(player.slayerTask && (player.style === 'slayer' || atkOwned('darts'))); } // one shared task with the darts task
+function pvNewTask() {
+  const C = PV_BY_ID.contract, p = pvSt(); if (p.hands + p.due >= C.hands) { p.task = null; return; }
+  let i = Math.floor(pvHash(100 + p.hands * 7 + PVS.stats.tasks) * C.tasks.length) % C.tasks.length;
+  if (p.lastKind != null && C.tasks[i].kind === p.lastKind) i = (i + 1) % C.tasks.length;
+  const T = C.tasks[i]; p.task = { kind: T.kind, name: T.name, need: T.n, have: 0 }; p.lastKind = T.kind; PVS.stats.tasks++;
+  floats.push({ x: player.x, y: player.y - 28, text: '📜 ' + T.name + ' ×' + T.n, life: 1.2, vy: -30, color: '#c8b070' });
+}
+function pvTaskMatch(T, e) { return !!(T && e && (e.kind === T.kind || (T.kind === 3 && e.elite))); }
+function pvDartsBlocked() { return pvHas('contract') && pvNapping(); } // with a contract, the shared task only counts moving kills
+function pvKill(e) {
+  if (!pvHas('contract')) return;
+  try {
+    if (pvShared()) return; // counted by onSlayerKill
+    const p = pvSt(), C = PV_BY_ID.contract;
+    if (!p.task || !pvTaskMatch(p.task, e)) return;
+    if (pvNapping()) { PVS.stats.napKills++; return; }
+    if (++p.task.have >= p.task.need) { p.task = null; pvPay(); p.nextAt = elapsed + C.gap; }
+  } catch (err) { pvFail(err); }
+}
+function pvPay() { const p = pvSt(), C = PV_BY_ID.contract; if (p.hands + p.due >= C.hands) return false; p.due++; p.lastHand = elapsed;
+  floats.push({ x: player.x, y: player.y - 30, text: '📜 Contract done: free card', life: 1.2, vy: -32, color: '#c8e080' }); return true; }
+function pvSharedDone() { // the darts task finished while you hold a contract: pays a hand if the 45 s gap has passed
+  if (!pvHas('contract')) return;
+  try { const p = pvSt(), C = PV_BY_ID.contract; if (elapsed - p.lastHand >= C.gap) pvPay(); } catch (e) { pvFail(e); }
+}
+function pvRewardDue() { if (!pvLive()) return false; const p = player.pv; return !!(p && p.due > 0); }
+function pvRewardPicks() { // a free hand: 3 normal cards (caps + pick limits apply); never ability / Evolve / Fuse / passive cards
+  const p = pvSt(); p.due = Math.max(0, p.due - 1); p.hands++; PVS.stats.hands++;
+  return pickUpgradesBase();
+}
+// ---- 💀 Cursed totem
+function pvTotemScale(e) {
+  if (!e || e.mini || e.boss || e.penance || !pvLive()) return;
+  try { const k = pvRank('totem'); if (k <= 0) return; const T = PV_BY_ID.totem;
+    const hm = 1 + T.hp * k, dm = 1 + T.dmg * k;
+    e.hp = e.maxHp = Math.max(1, Math.round(e.maxHp * hm)); e.damage = e.damage * dm; e.dmg = Math.max(1, Math.round(e.dmg * dm)); e.totem = k; PVS.stats.totemSpawns++;
+  } catch (err) { pvFail(err); }
+}
+function pvXpMul() { if (!pvLive()) return 1; const k = pvRank('totem'); return k > 0 ? 1 + PV_BY_ID.totem.xp * k : 1; }
+// ---- 🏃 Agility + per-frame tick
+function pvTick(dt) {
+  if (!pvLive()) return;
+  try {
+    const p = pvSt();
+    const a = pvRank('agility');
+    if (a > 0) {
+      const A = PV_BY_ID.agility, r = Math.min(a, A.max) - 1;
+      if (p.burst > 0) { p.burst = Math.max(0, p.burst - dt); PVS.stats.burstT += dt; }
+      if (player.moving) { p.stopT = 0; if (p.burst <= 0) p.flowT += dt; }
+      else { p.stopT += dt; if (p.stopT > A.reset) p.flowT = 0; }
+      if (p.flowT >= A.need[r] && p.burst <= 0) { p.flowT = 0; p.burst = A.dur[r]; PVS.stats.bursts++; }
+    }
+    if (pvRank('contract') > 0 && !pvShared() && !p.task && elapsed >= p.nextAt) pvNewTask();
+  } catch (e) { pvFail(e); }
+}
+function pvSpeed(spd) { // Agility burst: +burst of base speed, total never past +cap (and never stacks with itself)
+  if (!pvLive()) return spd;
+  const p = player.pv; if (!p || !(p.burst > 0)) return spd;
+  const A = PV_BY_ID.agility, base = player.baseSpeed || 185, top = base * (1 + A.cap);
+  return spd >= top ? spd : Math.min(top, spd + base * A.burst);
+}
+// ---- ⚡ Vengeance
+function pvHit() {
+  if (!pvHas('veng')) return;
+  try { const p = pvSt(), V = PV_BY_ID.veng;
+    if (p.vg || pvNapping() || elapsed - p.vgAt < V.cd) return;
+    p.vg = true; p.vgAt = elapsed; PVS.stats.vgCharge++;
+  } catch (e) { pvFail(e); }
+}
+function pvVengMul(isCrit) { // called for the first target of a main attack; returns the multiplier and spends the charge
+  if (!pvLive()) return 1; const p = player.pv; if (!p || !p.vg) return 1;
+  if (isCrit) { PVS.stats.vgSkipCrit++; return 1; } // never on top of a crit: the charge waits for a normal hit
+  p.vg = false; PVS.stats.vgUse++; return PV_BY_ID.veng.mul;
+}
+// ---- UI
+function pvPills() {
+  if (!pvLive()) return '';
+  const p = player.pv; let h = '';
+  const k = pvRank('totem'); if (k > 0) h += '<div class="pill pvtot" title="Cursed totem ' + k + '/' + PV_BY_ID.totem.max + '">' + '💀'.repeat(k) + '</div>';
+  if (p && pvRank('contract') > 0 && !pvShared()) {
+    const C = PV_BY_ID.contract;
+    if (p.task) h += '<div class="pill">📜 ' + p.task.name + ' ' + p.task.have + '/' + p.task.need + (pvNapping() ? ' 💤' : '') + '</div>';
+    else if (p.hands + p.due < C.hands) h += '<div class="pill">📜 ' + Math.max(0, Math.ceil(p.nextAt - elapsed)) + 's</div>';
+  }
+  if (p && p.burst > 0) h += '<div class="pill">🏃 ' + p.burst.toFixed(1) + 's</div>';
+  if (p && p.vg) h += '<div class="pill">⚡ Vengeance</div>';
+  return h;
+}
+function pvDartsTag() { if (!pvHas('contract')) return ''; const p = pvSt(); return ' · 🎁' + (p.hands + p.due) + '/' + PV_BY_ID.contract.hands + (pvNapping() ? ' 💤' : ''); }
+function pvPauseHtml() {
+  if (!pvLive()) return '';
+  let h = '';
+  for (const R of PASSIVES) { const r = pvRank(R.id); if (r <= 0) continue;
+    let x = R.icon + ' <b>' + R.name + (R.max > 1 ? ' ' + r + '/' + R.max : '') + ':</b> ';
+    if (R.id === 'contract') { const p = pvSt(); x += 'free card picks ' + (p.hands + p.due) + '/' + R.hands + ' (moving kills only)'; }
+    else if (R.id === 'totem') x += 'enemies +' + Math.round(R.hp * r * 100) + '% HP, +' + Math.round(R.dmg * r * 100) + '% damage; you +' + Math.round(R.xp * r * 100) + '% XP';
+    else if (R.id === 'agility') x += 'burst +' + Math.round(R.burst * 100) + '% speed every ' + R.need[r - 1] + 's of nonstop moving';
+    else x += 'next main hit after a hit ×' + R.mul + ' (once per ' + R.cd + 's)';
+    h += '<div class="pausebag-e pv-line">' + x + '</div>'; }
+  return h;
+}
+function pvDebug() { return { build: Object.assign({}, PV_BUILD), opt: OPT.passives || null, ranks: PASSIVES.reduce((o, R) => (o[R.id] = player ? pvRank(R.id) : 0, o), {}), st: player && player.pv ? JSON.parse(JSON.stringify(player.pv)) : null, stats: JSON.parse(JSON.stringify(PVS.stats)), fails: PVS.fails }; }
 // ---- evolutions for any held attack (signature or ability)
 function evoFor(a) { if (!a) return null; return EVOLUTIONS.find(E => E.from === a.id && (E.ability ? (!!a.abil && abilOn()) : E.cls === player.style)) || null; }
 function evoCount() { return ((player && player.atks) || []).filter(a => a.evo).length; }
@@ -8581,6 +8788,7 @@ function pauseAtkHtml() {
   let h = '<div class="pausebag pauseatk"><div class="pausebag-h">Attacks</div>';
   h += '<div class="pausebag-i"><span class="pausebag-ic">⚔</span><div><div class="pausebag-n">' + (player.attackName || 'Main attack') + '</div><div class="pausebag-d">Class main attack (always on).</div></div></div>';
   try { h += rulePauseHtml(); } catch (e) { noteErr('other', e, 'rules pause'); } // 0.19b
+  if (PV_BUILD.on) try { h += pvPauseHtml(); } catch (e) { noteErr('other', e, 'passives pause'); } // 0.19b1
   const owned = player.atks || [];
   const slots = atkSlots();
   const row = (a, tag) => {
@@ -8607,13 +8815,15 @@ function pauseAtkHtml() {
   return h + '</div>';
 }
 
-function levelUp() {
+function levelUp(pvFree) { // 0.19b1: pvFree = a Slayer contract reward hand (no level, no XP)
   if (leveling) return;
 
+  if (!pvFree) {
   player.level++;
   player.xp = Math.max(0, player.xp - player.next);
   // 0.7a: level 2 comes at 8 XP (first kill); then 40 XP to level 3 and the usual x1.28+14 growth after that
   player.next = player.level === 2 ? 40 : Math.floor(player.next * 1.28 + 14);
+  }
   leveling = true;
   playing = false;
   paused = false;
@@ -8621,7 +8831,7 @@ function levelUp() {
 
   // 0.4: choose the 3 upgrades; if anything goes wrong, fall back to the first 3 general ones
   let picks;
-  try { picks = pickUpgrades(); } catch (err) { picks = []; }
+  try { picks = pvFree ? pvRewardPicks() : pickUpgrades(); } catch (err) { picks = []; }
   if (!picks || picks.length === 0) picks = upgrades.filter(u => !u[3] && !cardCapped(u)).slice(0, 3);
   if (!picks.length) picks = [TREASURE_CARD]; // 0.18c2: everything capped
 
@@ -8634,7 +8844,7 @@ function levelUp() {
     try {
       const u = picks[idx] || picks[0];
       if (u && typeof u[2] === 'function') u[2](player);
-      try { evoAfterPick(picks, u); } catch (e2) { noteErr('other', e2, 'evo skip'); } // 0.18d
+      if (!pvFree) try { evoAfterPick(picks, u); } catch (e2) { noteErr('other', e2, 'evo skip'); } // 0.18d
       applyStyle(player.style);
     } catch (err) { /* 0.4: never stay frozen because an upgrade failed */ }
     $('overlay').style.display = 'none';
@@ -8647,8 +8857,8 @@ function levelUp() {
 
   // 0.4: show the choices in the regular overlay panel FIRST, before sound or anything else
   try {
-    $('panel').innerHTML = '<h2>LEVEL UP!</h2><p>Choose one improvement for this run.</p>' +
-      picks.map((u, i) => '<button class="choice' + (u.abilNew ? ' abilcard' : u.atk ? ' atkcard' : '') + (u.evo ? ' evocard' : '') + (u.fuse ? ' fusecard' : '') + '" type="button" data-i="' + i + '"><strong>' +
+    $('panel').innerHTML = (pvFree ? '<h2>📜 CONTRACT DONE!</h2><p>Free card: choose one improvement.</p>' : '<h2>LEVEL UP!</h2><p>Choose one improvement for this run.</p>') +
+      picks.map((u, i) => '<button class="choice' + (u.abilNew ? ' abilcard' : u.atk ? ' atkcard' : '') + (u.evo ? ' evocard' : '') + (u.fuse ? ' fusecard' : '') + (u.pv ? ' pvcard' : '') + '" type="button" data-i="' + i + '"' + (u.pv ? ' data-pv="' + u.pv + '"' : '') + '><strong>' +
         u[0] + '</strong><span class="small">' + ((u.evo || u.fuse) ? u[1] + '<span class="skiphint">Skip: comes back in 3 levels</span>' : cardText(u)) + '</span></button>').join(''); // 0.8a: tree-aware text
     $('overlay').style.display = 'flex';
     $('panel').querySelectorAll('button[data-i]').forEach(btn => {
@@ -8941,10 +9151,12 @@ function update(dt) {
   if (player.moving) player.stillT = 0;
   else player.stillT = (player.stillT || 0) + dt;
   if (RULE_BUILD.rules) ruleTick(dt); // 0.19b Momentum
+  if (PV_BUILD.on) pvTick(dt); // 0.19b1 Agility / contract timer
   if (!plantHinted && plantedK() >= 0.5) { plantHinted = true; toast('⚠ Planted: the horde closes in. Keep moving!'); } // 0.18b
   afkTick(dt); // 0.18c AFK record
 
   let spd = moveSpeed(); // 0.9c: additive, at most class base × 1.40
+  if (PV_BUILD.on) spd = pvSpeed(spd); // 0.19b1 Agility burst (own +55% ceiling)
   player.x += dx * spd * dt;
   player.y += dy * spd * dt;
   // 0.7b: slide along obstacles. Walking almost straight into one gets a gentle sideways nudge
@@ -9102,6 +9314,7 @@ function update(dt) {
       player._slayerTaken = 0;
       player.hp -= dmg;
       if (dmg > 0 && RULE_BUILD.rules) ruleHit(); // 0.19b Momentum: a hit costs a stack
+      if (dmg > 0 && PV_BUILD.on) pvHit(); // 0.19b1 Vengeance
       if (e.elite && elapsed >= WOUND_AT) player.woundT = woundTime(); // 0.18b Wounded: heals x0.5 (0.18c: eased by Fortitude)
       sfx('hurt');
       if (Math.random() < 0.08) shake = Math.max(shake, 0.12);
@@ -9149,7 +9362,7 @@ function update(dt) {
     }
     if (d < player.r + o.r + 5) {
       const mult = buffs.glory > 0 ? 2 : 1; // 0.5: Amulet of glory doubles orb XP and coins
-      player.xp += o.xp * mult;
+      player.xp += o.xp * mult * (PV_BUILD.on ? pvXpMul() : 1); // 0.19b1 Cursed totem
       addRunGold(o.gold * mult);
       o.got = true;
       sfx('pickup');
@@ -9260,6 +9473,7 @@ function update(dt) {
     levelUp();
     return;
   }
+  if (PV_BUILD.on && !leveling && !bagging && !extractPicking && pvRewardDue()) { levelUp(true); return; } // 0.19b1 contract reward hand
 
   // While leveling, just sit still (the modal is already on screen)
   if (leveling || bagging || extractPicking) return;
