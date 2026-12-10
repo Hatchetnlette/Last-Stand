@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0c1410">
-<title>Last Stand — Prototype 0.19b2</title>
+<title>Last Stand — Prototype 0.19b3</title>
 <style>
 :root{
   --bg:#0c1410;--panel:#1a2a20;--gold:#e8c56a;--ink:#f3efe0;--muted:#a8b5a0;
@@ -79,6 +79,12 @@ body.playing #atkHud{display:flex}
 .pausebag-e.rule-line{color:#ffe08a}
 .pausebag-e.pv-line{color:#e0c8ff}
 .choice.pvcard{border-color:#9a7ad0}
+.choice .tiertag{float:right;font-size:10px;font-weight:800;letter-spacing:.5px;line-height:16px;margin-left:6px;padding:0 5px;border-radius:6px}/* 0.19b3 card tiers */
+.choice.tier-c .tiertag{color:#b8bfb0;background:#ffffff14}
+.choice.tier-r{border:2px solid #5aa8ff}
+.choice.tier-r .tiertag{color:#cfe6ff;background:#5aa8ff33}
+.choice.tier-e{border:2px solid #ff8a3a;box-shadow:0 0 10px #ff8a3a77;background:#33241a}
+.choice.tier-e .tiertag{color:#ffd0b0;background:#ff8a3a44}
 .pill.pvtot{letter-spacing:-2px}
 #atkHud .atks.open{border-style:dashed;border-color:#8a9a78;color:#c8d8b0;font-size:15px}
 #atkHud .atks.lock{opacity:0.55;font-size:10px;color:#a8b5a0}
@@ -387,7 +393,7 @@ body.bagging #dpsMeter{pointer-events:none}
 <div id="overlay">
   <div class="panel menu-tight" id="panel">
     <h1>LAST STAND</h1>
-    <div class="small">A RuneScape-flavored horde survivor · Prototype 0.19b2</div><!-- 0.13b: bag tooltips + pause-bag, food is passive gear, late hits have a small floor so trash is never zero-threat. 0.13a: long-haul foundations (freeze fix, orb/chest caps, trash scale after 5:00, gold rounding). 0.12c: unique unequip + item-chest banner; 0.12b: after a dragon kill, death is resolved before a level-up or bag sheet so the run can actually end and a new run can start. 0.12a: live DPS meter, hitsplats, goal text, minimap, clearer spell shapes. 0.11e: level-up cards that copied a generic stat were reworked; picker skips same-stat pairs and used one-shot cards. 0.11d: thrall HP scales with run time; 0.11c: Penance horn; 0.11b: synth SFX; 0.11a: new classes; 0.10a: items + 5-slot bag -->
+    <div class="small">A RuneScape-flavored horde survivor · Prototype 0.19b3</div><!-- 0.13b: bag tooltips + pause-bag, food is passive gear, late hits have a small floor so trash is never zero-threat. 0.13a: long-haul foundations (freeze fix, orb/chest caps, trash scale after 5:00, gold rounding). 0.12c: unique unequip + item-chest banner; 0.12b: after a dragon kill, death is resolved before a level-up or bag sheet so the run can actually end and a new run can start. 0.12a: live DPS meter, hitsplats, goal text, minimap, clearer spell shapes. 0.11e: level-up cards that copied a generic stat were reworked; picker skips same-stat pairs and used one-shot cards. 0.11d: thrall HP scales with run time; 0.11c: Penance horn; 0.11b: synth SFX; 0.11a: new classes; 0.10a: items + 5-slot bag -->
     <p>Beyond the old frontier, the dead are stirring. Survive, gather XP, and extract at the shrine after the first dragon. Death keeps half your coins.</p>
     <p><b>Move</b> left side / WASD · <b>Combat</b> auto · <b>Dash</b> Space · <b>Special</b> on cooldown.</p>
     <!-- 0.9c: class dropdown (keeps Shop/Training/Mastery on-screen on small phones) -->
@@ -4874,6 +4880,7 @@ function itemClone(id, qty) { return { id: typeof id === 'string' ? id : id.id, 
 
 function rollItemTier(royal) {
   const t = elapsed, r = rngNext('loot');
+  if (!royal) { const L = luckLq(); if (L > 0) return luckItemTier(t, r, L); } // 0.19b3 Luck: thresholds only, instant
   if (royal) {
     if (r < 0.20) return 'uncommon';
     if (r < 0.75) return 'rare';
@@ -5535,7 +5542,9 @@ var msIdx = 0, msNextAt = 300, msBonus = 0, msRenown = 0, msTrophy = 0;
 function resetMilestones() { msIdx = 0; msNextAt = msDef(0).t; msBonus = 0; msRenown = 0; msTrophy = 0; plantHinted = false; }
 function rollMsItem(k) {
   const r = rngNext('loot');
-  const tier = k === 'r25' ? (r < 0.25 ? 'rare' : 'uncommon') : k === 'deep' ? (r < 0.10 ? 'unique' : 'rare') : 'rare';
+  const lf = luckLq(), lm = 1 + 0.5 * lf; // 0.19b3 Luck: loot strength Lq (1 at luck 20); thresholds only
+  const tier = k === 'r25' ? (r < 0.25 * lm ? 'rare' : 'uncommon') : k === 'deep' ? (r < 0.10 * lm ? 'unique' : 'rare') : (lf > 0 && r < 0.05 * lf ? 'unique' : 'rare');
+  if (lf > 0) luckNote('ms', tier, k === 'r25' ? (r < 0.25 ? 'rare' : 'uncommon') : k === 'deep' ? (r < 0.10 ? 'unique' : 'rare') : 'rare');
   const pool = ITEM_POOL[tier];
   return itemClone(pool[Math.floor(rngNext('loot') * pool.length)], 1);
 }
@@ -6581,17 +6590,18 @@ function edgeArrow(sx2, sy2, fill, stroke, alpha, size) {
 }
 
 /* ========== UPGRADES ========== */
+var TM = 1; // 0.19b3 card tiers: value multiplier for the 9 generic stat cards (1 = today's card; set only while a tiered card applies)
 const upgrades = [
-  ['Keen edge', 'Increase weapon damage by 22%.', p => cardDmgMul(p, 1.22)], // 0.18c2: soft cap x3 -> x6
-  ['Quick hands', 'Attack 16% faster.', p => p.rm2 = Math.max(0.3, p.rm2 * 0.84)],
-  ['Stout constitution', 'Gain 13% max health and heal the same.', p => { const a = addMaxHpPct(p, 0.13, 30); p.hp = Math.min(p.maxHp, p.hp + a); }], // 0.18c2: % of run-start max HP
-  ['Fleet-footed', 'Move 14% faster.', p => addMoveSpeed(p, 0.14)],
-  ['Long reach', 'Increase attack range by 18%.', p => p.rm *= 1.18],
+  ['Keen edge', 'Increase weapon damage by 22%.', p => cardDmgMul(p, 1 + 0.22 * TM)], // 0.18c2: soft cap x3 -> x6
+  ['Quick hands', 'Attack 16% faster.', p => p.rm2 = Math.max(0.3, p.rm2 * (1 - 0.16 * TM))],
+  ['Stout constitution', 'Gain 13% max health and heal the same.', p => { const a = addMaxHpPct(p, 0.13 * TM, 30 * TM); p.hp = Math.min(p.maxHp, p.hp + a); }], // 0.18c2: % of run-start max HP
+  ['Fleet-footed', 'Move 14% faster.', p => addMoveSpeed(p, 0.14 * TM)],
+  ['Long reach', 'Increase attack range by 18%.', p => p.rm *= (1 + 0.18 * TM)],
   ['Eat a lobster', 'Restore 25% of your max health (at least 40).', p => eatLobster(p)], // 0.8b: Cook nodes upgrade this
-  ['Ring of wealth', 'Gain 22% more coins this run.', p => p.coinBonus = (p.coinBonus || 0) + 0.22],
-  ['Thick skin', 'Take 12% less damage.', p => p.armor = Math.min(armorCap(), p.armor + 0.12)],
-  ['Bloodlust', 'Regenerate 1.5 HP per second (regen cap 4, slowing to 6).', p => p.kh = (p.kh || 0) + 6], // 0.19b2: p.kh = regen (x KH_REGEN HP/s)
-  ['Critical eye', '+10% crit chance.', p => p.crit = (p.crit || 0) + 0.10],
+  ['Ring of wealth', 'Gain 22% more coins this run.', p => p.coinBonus = (p.coinBonus || 0) + 0.22 * TM],
+  ['Thick skin', 'Take 12% less damage.', p => p.armor = Math.min(armorCap(), p.armor + 0.12 * TM)],
+  ['Bloodlust', 'Regenerate 1.5 HP per second (regen cap 4, slowing to 6).', p => p.kh = (p.kh || 0) + 6 * TM], // 0.19b2: p.kh = regen (x KH_REGEN HP/s)
+  ['Critical eye', '+10% crit chance.', p => p.crit = (p.crit || 0) + 0.10 * TM],
 
   // style specific
   ['Whirlwind', 'Your swings also hit every enemy around you.', p => { p.sweep = (p.sweep || 0) + 32; p.sweepCard = 1; }, 'melee'],
@@ -6709,18 +6719,23 @@ function capCardText(u, t) { // 0.18c2: card text shows what it really does near
   try {
     if (!player || !u) return t;
     const n = u[0], lim = cardLimit(u), k = cardPicks(n);
-    if (HP_CARD_PCT[n]) { const h = HP_CARD_PCT[n]; t += ' (+' + hpCardPreview(h[0], h[1]) + ' HP' + (capState('hpCardPct', ((player.hpCardRaw || 0)) / (player.hpBase || player.maxHp)).slowing ? ', past the soft cap' : '') + ')'; }
+    if (HP_CARD_PCT[n]) { const h = HP_CARD_PCT[n], hm = n === 'Stout constitution' ? TM : 1; t += ' (+' + hpCardPreview(h[0] * hm, h[1] * hm) + ' HP' + (capState('hpCardPct', ((player.hpCardRaw || 0)) / (player.hpBase || player.maxHp)).slowing ? ', past the soft cap' : '') + ')'; }
     if (n === 'Keen edge' && player.damageBase > 0) {
-      const r = player.dmgRaw / player.damageBase, now = capCurve(STAT_CAPS.cardDmg, r), nx = capCurve(STAT_CAPS.cardDmg, r * 1.22);
-      if (r * 1.22 > STAT_CAPS.cardDmg.knee) t += ' (now +' + Math.round((nx / now - 1) * 100) + '%, past the soft cap)';
+      const km = 1 + 0.22 * TM, r = player.dmgRaw / player.damageBase, now = capCurve(STAT_CAPS.cardDmg, r), nx = capCurve(STAT_CAPS.cardDmg, r * km);
+      if (r * km > STAT_CAPS.cardDmg.knee) t += ' (now +' + Math.round((nx / now - 1) * 100) + '%, past the soft cap)';
     }
-    if ((n === 'Critical eye' || n === 'Sneak') && (player.crit || 0) + 0.1 > STAT_CAPS.crit.max) {
-      const add = n === 'Sneak' ? 0.08 : 0.10, c0 = player.crit || 0, ch = Math.max(0, Math.min(STAT_CAPS.crit.max, c0 + add) - Math.min(STAT_CAPS.crit.max, c0));
+    if ((n === 'Critical eye' || n === 'Sneak') && (player.crit || 0) + (n === 'Sneak' ? 0.1 : 0.1 * TM) > STAT_CAPS.crit.max) {
+      const add = n === 'Sneak' ? 0.08 : 0.10 * TM, c0 = player.crit || 0, ch = Math.max(0, Math.min(STAT_CAPS.crit.max, c0 + add) - Math.min(STAT_CAPS.crit.max, c0));
       const ov = Math.max(0, Math.min(STAT_CAPS.critOver.max, Math.max(0, c0 + add - STAT_CAPS.crit.max)) - Math.min(STAT_CAPS.critOver.max, Math.max(0, c0 - STAT_CAPS.crit.max)));
       t += ' (crit max 75%: now +' + Math.round(ch * 100) + '% crit' + (ov > 0 ? ', +' + Math.round(ov * 100) + '% crit damage' : '') + ')';
     }
-    if (n === 'Ring of wealth') { const c = coinCardRaw(); if (c + 0.22 > STAT_CAPS.coinCard.knee) t += ' (now +' + Math.round((capCurve(STAT_CAPS.coinCard, c + 0.22) - capCurve(STAT_CAPS.coinCard, c)) * 100) + '%, past the soft cap)'; }
-    if (n === 'Bloodlust') { const c = regenRaw(true), add = 6 * KH_REGEN; if (c + add > STAT_CAPS.regen.knee) t += ' (now +' + (+(capCurve(STAT_CAPS.regen, c + add) - capCurve(STAT_CAPS.regen, c)).toFixed(2)) + ' HP/s, past the soft cap)'; }
+    if (n === 'Ring of wealth') { const ca = 0.22 * TM, c = coinCardRaw(); if (c + ca > STAT_CAPS.coinCard.knee) t += ' (now +' + Math.round((capCurve(STAT_CAPS.coinCard, c + ca) - capCurve(STAT_CAPS.coinCard, c)) * 100) + '%, past the soft cap)'; }
+    if (n === 'Bloodlust') { const c = regenRaw(true), add = 6 * TM * KH_REGEN; if (c + add > STAT_CAPS.regen.knee) t += ' (now +' + (+(capCurve(STAT_CAPS.regen, c + add) - capCurve(STAT_CAPS.regen, c)).toFixed(2)) + ' HP/s, past the soft cap)'; }
+    if (TM !== 1) { // 0.19b3: a tiered card shows its real gain at the move / armour / attack-speed caps
+      if (n === 'Fleet-footed') { const b0 = player.moveBonus || 0, g = Math.max(0, Math.min(0.40, b0 + 0.14 * TM) - Math.min(0.40, b0)); if (b0 + 0.14 * TM > 0.40 + 1e-9) t += ' (move max +40%: now +' + Math.round(g * 100) + '%)'; }
+      if (n === 'Thick skin') { const a0 = player.armor || 0, cap = armorCap(), g = Math.max(0, Math.min(cap, a0 + 0.12 * TM) - a0); if (a0 + 0.12 * TM > cap + 1e-9) t += ' (armour max ' + Math.round(cap * 100) + '%: now +' + Math.round(g * 100) + '%)'; }
+      if (n === 'Quick hands') { const r0 = player.rm2 || 1, r1 = Math.max(0.3, r0 * (1 - 0.16 * TM)); if (r0 * (1 - 0.16 * TM) < 0.3 - 1e-9) t += ' (attack speed max: now ' + Math.round((1 - r1 / r0) * 100) + '% faster)'; }
+    }
     if (lim < Infinity && lim > 1 && k > 0) t += ' [' + k + '/' + lim + ']';
   } catch (e) {}
   return t;
@@ -7126,7 +7141,9 @@ function miniDefeated(e) {
   }
   if (dropChest(e.x, e.y, false)) { const c = chests[chests.length - 1]; c.rolls = 1; c.mini = true; }
   const r = rngNext('loot'); // small luck roll on top of the cache (never the magnet)
-  const tier = r < 0.015 ? 'unique' : r < 0.075 ? 'rare' : null;
+  const mlm = 1 + 0.5 * luckLq(); // 0.19b3 Luck: bonus drop odds x(1 + 0.5 Lq); thresholds only
+  const tier = r < 0.015 * mlm ? 'unique' : r < 0.075 * mlm ? 'rare' : null;
+  if (mlm > 1) luckNote('mini', tier, r < 0.015 ? 'unique' : r < 0.075 ? 'rare' : null);
   if (tier && ITEM_POOL[tier] && ITEM_POOL[tier].length) {
     const pool = ITEM_POOL[tier], id = pool[Math.floor(rngNext('loot') * pool.length)];
     groundItems.push({ x: e.x + randIn('loot', -30, 30), y: e.y + randIn('loot', -30, 30), id, qty: 1, t: 0 });
@@ -8283,13 +8300,121 @@ const PASSIVES = [
   { id: 'veng', name: 'Vengeance', icon: '⚡', max: 1, fromLevel: 4, mul: 2, cd: 3,
     text: r => 'After you get hit, your next main attack hits ×2 (one target, never a crit). Once per 3s; not while standing still.' }
 ];
+/* ========== 0.19b3 CARD TIERS + LUCK PASSIVE (pitch-0.19b3-luck.md v3; data tables + hooks, fail-safe) ========== */
+// Tiers: the 9 generic stat cards roll Common / Rare / Epic on an own hash (seed + run level + card name), so the offered cards and
+// every game RNG stream stay exactly as 0.19b2. A tiered card is a copy whose apply sets TM, calls the original apply (pick counts,
+// limits and Evolve/Fuse card requirements unchanged), then resets TM. Never tiered: attack / ability / Evolve / Fuse / passive /
+// Spoils / Treasure / Eat a lobster, chest free cards and Slayer-contract reward hands. TIER_BUILD.on = false -> exactly 0.19b2.
+// Luck: a PASSIVES row (max 3). f = rank / 3, D = 0 before 5:00 -> 1 at 30:00. It only moves thresholds (tier odds, loot tiers).
+const TIER_BUILD = { on: true, force: '' };
+const LUCK_BUILD = { on: true };
+const TIERS = {
+  common: { key: 'c', mul: 0.90, p: 0.60, label: 'COMMON' },
+  rare:   { key: 'r', mul: 1, p: 0.28, label: '◆ RARE' },
+  epic:   { key: 'e', mul: 1.50, p: 0.12, label: '◆◆ EPIC' }
+};
+const TIER_CARDS = { // base value -> card text (v = base x tier multiplier)
+  'Keen edge':          { v: 22,  t: v => 'Increase weapon damage by ' + tierNum(v) + '%.' },
+  'Quick hands':        { v: 16,  t: v => 'Attack ' + tierNum(v) + '% faster.' },
+  'Stout constitution': { v: 13,  t: v => 'Gain ' + tierNum(v) + '% max health and heal the same.' },
+  'Fleet-footed':       { v: 14,  t: v => 'Move ' + tierNum(v) + '% faster.' },
+  'Long reach':         { v: 18,  t: v => 'Increase attack range by ' + tierNum(v) + '%.' },
+  'Ring of wealth':     { v: 22,  t: v => 'Gain ' + tierNum(v) + '% more coins this run.' },
+  'Thick skin':         { v: 12,  t: v => 'Take ' + tierNum(v) + '% less damage.' },
+  'Bloodlust':          { v: 1.5, t: v => 'Regenerate ' + tierNum(v, 2) + ' HP per second (regen cap 4, slowing to 6).' },
+  'Critical eye':       { v: 10,  t: v => '+' + tierNum(v) + '% crit chance.' }
+};
+const LUCK = { S: 0.60, K: 40, stepBase: 4, ref: 20, toRare: 0.4, chest: 0.10, chestRare: 0.6, uniq: 0.75, cache: 0.5, rareCacheUniq: 0.05, w: 1, cardMul: { common: 1, rare: 1.5, epic: 2 } };
+if (LUCK_BUILD.on) PASSIVES.push({ id: 'luck', name: 'Luck', icon: '🍀', max: Infinity, fromLevel: 4,
+  text: r => 'Better stat-card tiers and better chest, cache and mini-boss loot, starting now.' });
+const TIERS_ST = { fails: 0 };
+function tierNum(v, d) { const q = Math.pow(10, d || 1); return String(Math.round(v * q + 1e-9) / q); }
+function validateTiers() {
+  let sum = 0, ev = 0; for (const k in TIERS) { const T = TIERS[k]; if (!(T.mul > 0 && T.mul <= 3 && T.p >= 0 && T.p <= 1)) throw new Error('TIERS row ' + k); sum += T.p; ev += T.p * T.mul; }
+  if (Math.abs(sum - 1) > 1e-6) throw new Error('TIERS odds sum ' + sum);
+  for (const n in TIER_CARDS) if (!upgrades.find(u => u[0] === n && !u[3])) throw new Error('TIER_CARDS ' + n);
+  if (!(LUCK.S >= 0 && LUCK.K > 0 && LUCK.ref > 0 && LUCK.chest >= 0 && LUCK.chest <= 0.2 && LUCK.uniq >= 0 && LUCK.uniq <= 1.5 && LUCK.cache >= 0 && LUCK.cache <= 1)) throw new Error('LUCK numbers');
+  if (LUCK.S > TIERS.common.p) throw new Error('LUCK S > common');
+  TIERS_ST.ev = ev;
+}
+if (TIER_BUILD.on || LUCK_BUILD.on) optInit('tiers', validateTiers);
+function tiersLive() { return TIER_BUILD.on && !!OPT.tiers && OPT.tiers.ok && !!player; }
+function luckLive() { return LUCK_BUILD.on && pvLive() && !!OPT.tiers && OPT.tiers.ok; }
+function luckPts() { if (!luckLive() || !player) return 0; const L = +player._luckPts || 0; return L > 0 && isFinite(L) ? L : 0; } // luck points this run (no save field)
+function luckCurve(L) { return L > 0 ? L / (L + LUCK.K) : 0; } // slowing returns, no cap: 0 -> 1 but never reaches it
+function luckLq(L) { if (L == null) L = luckPts(); return L > 0 ? luckCurve(L) / luckCurve(LUCK.ref) : 0; } // loot strength (1 at luck 20, -> (ref+K)/ref)
+function luckStep(n) { return n + 4; } // r6: pick n adds n+4 points (x card tier): 5, 6, 7, 8, ... (r5 was n+1)
+function luckFmt(v) { return String(Math.round(v * 10) / 10); }
+function luckAdd(amt) { if (!player) return; const n = cardPicks('Luck'); const a = amt > 0 && isFinite(amt) ? amt : luckStep(n); player._luckPts = (+player._luckPts || 0) + a; }
+function luckCard(R) { // 0.19b3: the Luck card rolls its own tier (same luck-improved odds, own hash) and shows +points
+  const n = pvRank('luck') + 1, k = optOn('tiers') ? tierRoll('Luck') : 'common', pts = luckStep(n) * LUCK.cardMul[k], cur = luckPts();
+  const e0 = Math.round(tierOdds().epic * 100), e1 = Math.round(tierOddsAt(cur + pts).epic * 100);
+  const c = [R.icon + ' Luck +' + luckFmt(pts), '', p => pvTake('luck', pts)];
+  c.pv = 'luck'; c.tier = k; c.tierText = 'Run passive · Luck ' + luckFmt(cur) + ' → ' + luckFmt(cur + pts) + '. Better card tiers and loot, starting now (Epic cards ' + e0 + '% → ' + e1 + '%).'; c[1] = c.tierText;
+  return c;
+}
+function luckSt() { return player ? (player._luck || (player._luck = { finds: 0, ms: 0, mini: 0 })) : { finds: 0, ms: 0, mini: 0 }; }
+function luckNote(k, got, base) { const RK = { common: 0, uncommon: 1, rare: 2, unique: 3 }; if ((RK[got] == null ? -1 : RK[got]) > (RK[base] == null ? -1 : RK[base])) { const L = luckSt(); if (k === 'item') L.finds++; else L[k]++; } }
+function baseItemTier(t, r) {
+  if (t < 300) return r < 0.80 ? 'common' : r < 0.98 ? 'uncommon' : 'rare';
+  if (t < 600) return r < 0.55 ? 'common' : r < 0.90 ? 'uncommon' : r < 0.99 ? 'rare' : 'unique';
+  return r < 0.35 ? 'common' : r < 0.75 ? 'uncommon' : r < 0.95 ? 'rare' : 'unique';
+}
+function luckItemOdds(t, L) { // 0.19b3: chest item tier odds at time t with loot strength L = Lq (rare/unique moved by thresholds only)
+  const b = t < 300 ? { c: 0.80, u: 0.18, r: 0.02, q: 0 } : t < 600 ? { c: 0.55, u: 0.35, r: 0.09, q: 0.01 } : { c: 0.35, u: 0.40, r: 0.20, q: 0.05 };
+  const sh = Math.min(b.c, LUCK.chest * L), q = b.q * (1 + LUCK.uniq * L);
+  return { c: b.c - sh, u: b.u + (1 - LUCK.chestRare) * sh, r: b.r + LUCK.chestRare * sh - (q - b.q), q };
+}
+function luckItemTier(t, r, L) {
+  const o = luckItemOdds(t, L);
+  const tier = r < o.c ? 'common' : r < o.c + o.u ? 'uncommon' : r < o.c + o.u + o.r ? 'rare' : 'unique';
+  luckNote('item', tier, baseItemTier(t, r));
+  return tier;
+}
+function tierOdds() { return tierOddsAt(luckPts()); }
+function tierOddsAt(L) { // 0.19b3: card tier odds at luck L (Luck moves S x L/(L+K) out of Common: 40% Rare / 60% Epic)
+  const s = Math.min(TIERS.common.p, LUCK.S * luckCurve(L));
+  return { common: TIERS.common.p - s, rare: TIERS.rare.p + LUCK.toRare * s, epic: TIERS.epic.p + (1 - LUCK.toRare) * s };
+}
+function tierNameHash(n) { let h = 2166136261; for (let i = 0; i < n.length; i++) { h ^= n.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function tierHash(n) { return mix32(Math.imul((runSeed | 0) + 41, 613) ^ mix32(((player && player.level) | 0) * 3571 + (tierNameHash(n) % 100003) * 7 + 2399)) / 4294967296; } // own hash: never touches a game RNG stream
+function tierRoll(n) { // epic first, so Luck only ever upgrades the same roll
+  if (TIER_BUILD.force && TIERS[TIER_BUILD.force]) return TIER_BUILD.force;
+  const h = tierHash(n), o = tierOdds();
+  return h < o.epic ? 'epic' : h < o.epic + o.rare ? 'rare' : 'common';
+}
+function tierCard(u, k) {
+  const T = TIERS[k], C = TIER_CARDS[u[0]], m = T.mul, base = u[2];
+  const c = [u[0], C.t(C.v * m), p => { const t0 = TM; TM = m; try { return base(p); } finally { TM = t0; } }, u[3]];
+  let txt = c[1]; const t0 = TM; TM = m; try { txt = capCardText(u, c[1]); } finally { TM = t0; }
+  c.tier = k; c.tierMul = m; c.tierText = txt; c.baseCard = u;
+  return c;
+}
+function tierPicks(picks) {
+  if (!tiersLive() || !Array.isArray(picks)) return picks;
+  try {
+    const out = picks.map(u => (u && !u.atk && !u.abilNew && !u.abilFull && !u.evo && !u.fuse && !u.pv && !u.tier && !u[3] && TIER_CARDS[u[0]] && upgrades.includes(u)) ? tierCard(u, tierRoll(u[0])) : u);
+    const st = player._tierN || (player._tierN = { offered: { common: 0, rare: 0, epic: 0 }, picked: { common: 0, rare: 0, epic: 0 }, lv: -1 });
+    if (st.lv !== player.level) { st.lv = player.level; for (const u of out) if (u && u.tier && !u.pv) st.offered[u.tier]++; }
+    return out;
+  } catch (e) { tierFail(e); return picks; }
+}
+function tierPicked(u) { try { if (u && u.tier && !u.pv && player && player._tierN) player._tierN.picked[u.tier]++; } catch (e) {} }
+function tierFail(e) { TIERS_ST.fails++; if (OPT.tiers) { OPT.tiers.ok = false; OPT.tiers.err = String(e && e.message || e); } TM = 1; noteErr('other', e, 'tiers'); }
+function luckPill() { const L = luckPts(); return L > 0 ? '<div class="pill">🍀 Luck ' + luckFmt(L) + '</div>' : ''; }
+function luckEndLine() {
+  if (!player) return ''; const r = LUCK_BUILD.on ? cardPicks('Luck') : 0; if (r <= 0) return '';
+  const L = luckSt(), e = player._tierN ? player._tierN.picked.epic : 0;
+  return '🍀 Luck ' + luckFmt(+player._luckPts || 0) + ' (' + r + (r === 1 ? ' pick' : ' picks') + ') · Epic cards ' + e + ' · lucky finds ' + (L.finds + L.ms + L.mini);
+}
+function tierDebug() { return { build: Object.assign({}, TIER_BUILD), luck: Object.assign({}, LUCK_BUILD), opt: OPT.tiers || null, ev: TIERS_ST.ev, fails: TIERS_ST.fails, odds: player ? tierOdds() : null, L: player ? luckPts() : 0, Lq: player ? luckLq() : 0, n: player && player._tierN ? JSON.parse(JSON.stringify(player._tierN)) : null, luckSt: player ? Object.assign({}, luckSt()) : null, TM }; }
 const PV_BY_ID = {}; for (const R of PASSIVES) PV_BY_ID[R.id] = R;
 const PVS = { fails: 0, stats: { offers: 0, taken: {}, tasks: 0, hands: 0, napKills: 0, bursts: 0, burstT: 0, vgCharge: 0, vgUse: 0, vgSkipCrit: 0, totemSpawns: 0 } };
 function validatePassives() {
   const seen = {};
   for (const R of PASSIVES) {
     if (!R.id || !R.name || !R.icon || typeof R.text !== 'function' || seen[R.id]) throw new Error('PASSIVES row ' + R.id);
-    if (!(R.max >= 1 && R.max <= 5 && R.fromLevel >= 1)) throw new Error('PASSIVES limits ' + R.id);
+    if (!(R.max >= 1 && (R.max <= 5 || (R.id === 'luck' && R.max === Infinity)) && R.fromLevel >= 1)) throw new Error('PASSIVES limits ' + R.id); // 0.19b3: Luck has no max
     seen[R.id] = 1;
     if (UPGRADE_MAX[R.name] === undefined) UPGRADE_MAX[R.name] = R.max; // pick limits live in the shared table (maxed -> Spoils)
   }
@@ -8299,6 +8424,7 @@ function validatePassives() {
   if (!A || !(A.burst > 0 && A.burst <= 0.4 && A.cap >= 0.40 && A.cap <= 0.7 && A.need.length >= A.max && A.dur.length >= A.max)) throw new Error('agility numbers');
   if (!V || !(V.mul >= 1 && V.mul <= 3 && V.cd >= 1)) throw new Error('vengeance numbers');
   if (!(PV_OFFER.chance >= 0 && PV_OFFER.chance <= 1)) throw new Error('offer numbers');
+  const LU = PV_BY_ID.luck; if (LU && !(LU.max === Infinity && LU.fromLevel >= 1)) throw new Error('luck row'); // 0.19b3
 }
 if (PV_BUILD.on) optInit('passives', validatePassives);
 function pvLive() { return PV_BUILD.on && !!OPT.passives && OPT.passives.ok && !!player; }
@@ -8310,13 +8436,14 @@ function pvNapping() { return (player.stillT || 0) >= EVO_STILL; }
 function pvHash(k) { return mix32(Math.imul((runSeed | 0) + 29, 389) ^ mix32(((player && player.level) | 0) * 2741 + k * 6007 + 9973)) / 4294967296; } // own hash: never touches a game RNG stream
 // ---- level-up offers
 function pvCard(R) {
+  if (R.id === 'luck' && typeof luckCard === 'function') return luckCard(R); // 0.19b3 tiered Luck card
   const r = pvRank(R.id), lim = cardLimit(pvCardRow(R));
   if (r >= lim) { capMark('card:' + R.name); return spoilsCard(pvCardRow(R)); }
   const c = [R.icon + ' ' + R.name + (R.max > 1 ? ' (' + (r + 1) + '/' + R.max + ')' : ''), 'Run passive · ' + R.text(r), p => pvTake(R.id)];
   c.pv = R.id; return c;
 }
 function pvCardRow(R) { return [R.name, '', null, 'pv']; } // the shape cardLimit()/spoilsCard() expect
-function pvEligible() { const lv = ((player.level | 0) - 1); return PASSIVES.filter(R => lv >= R.fromLevel); }
+function pvEligible() { const lv = ((player.level | 0) - 1); return PASSIVES.filter(R => lv >= R.fromLevel && (R.id !== 'luck' || optOn('tiers'))); } // 0.19b3: no Luck card when the tiers/Luck table failed
 function pvInject(picks) {
   if (!pvLive() || !Array.isArray(picks) || picks.length < 3) return picks;
   try {
@@ -8334,7 +8461,7 @@ function pvInject(picks) {
       if (pvHash(1) < PV_OFFER.chance) {
         const el = pvEligible(); const open = el.filter(R => pvRank(R.id) < R.max);
         const pool = open.length ? open : (PV_OFFER.extra ? [] : el); // extra mode: no Spoils filler card
-        if (pool.length) id = pool[Math.floor(pvHash(2) * pool.length) % pool.length].id;
+        if (pool.length) id = pvPickW(pool, pvHash(2)); // 0.19b3: LUCK.w weights Luck (1 = uniform, exactly the 0.19b1 pick)
       }
       st = player._pvOff = { lv: player.level, id };
       if (id) PVS.stats.offers++;
@@ -8344,11 +8471,17 @@ function pvInject(picks) {
     const out = picks.slice(); out[slot] = pvCard(PV_BY_ID[st.id]); return out;
   } catch (e) { pvFail(e); return picks; }
 }
-function pvTake(id) {
+function pvPickW(pool, h) {
+  const w = R => (R.id === 'luck' && typeof LUCK !== 'undefined') ? LUCK.w : 1;
+  if (pool.every(R => w(R) === 1)) return pool[Math.floor(h * pool.length) % pool.length].id;
+  const tot = pool.reduce((a, R) => a + w(R), 0); let x = h * tot; for (const R of pool) { x -= w(R); if (x < 0) return R.id; } return pool[pool.length - 1].id;
+}
+function pvTake(id, amt) {
   try {
     const R = PV_BY_ID[id]; if (!R || !pvLive() || pvRank(id) >= R.max) return; // pick limit (the offer already turns a maxed one into Spoils)
     player.cardN = player.cardN || {}; player.cardN[R.name] = (player.cardN[R.name] || 0) + 1;
     PVS.stats.taken[id] = (PVS.stats.taken[id] || 0) + 1;
+    if (id === 'luck') luckAdd(amt); // 0.19b3: escalating luck points
     const p = pvSt();
     if (id === 'contract' && !pvShared()) pvNewTask();
     floats.push({ x: player.x, y: player.y - 40, text: R.icon + ' ' + R.name, life: 1.3, vy: -28, color: '#e0c8ff' });
@@ -8442,6 +8575,7 @@ function pvPills() {
   }
   if (p && p.burst > 0) h += '<div class="pill">🏃 ' + p.burst.toFixed(1) + 's</div>';
   if (p && p.vg) h += '<div class="pill">⚡ Vengeance</div>';
+  h += luckPill(); // 0.19b3
   return h;
 }
 function pvDartsTag() { if (!pvHas('contract')) return ''; const p = pvSt(); return ' · 🎁' + (p.hands + p.due) + '/' + PV_BY_ID.contract.hands + (pvNapping() ? ' 💤' : ''); }
@@ -8453,6 +8587,7 @@ function pvPauseHtml() {
     if (R.id === 'contract') { const p = pvSt(); x += 'free card picks ' + (p.hands + p.due) + '/' + R.hands + ' (moving kills only)'; }
     else if (R.id === 'totem') x += 'enemies +' + Math.round(R.hp * r * 100) + '% HP, +' + Math.round(R.dmg * r * 100) + '% damage; you +' + Math.round(R.xp * r * 100) + '% XP';
     else if (R.id === 'agility') x += 'burst +' + Math.round(R.burst * 100) + '% speed every ' + R.need[r - 1] + 's of nonstop moving';
+    else if (R.id === 'luck') x = R.icon + ' <b>Luck ' + luckFmt(luckPts()) + ':</b> Epic cards ' + Math.round(tierOdds().epic * 100) + '%, chest rare+ ' + Math.round((function(o){ return (o.r + o.q) * 100; })(luckItemOdds(elapsed, luckLq()))) + '%'; // 0.19b3
     else x += 'next main hit after a hit ×' + R.mul + ' (once per ' + R.cd + 's)';
     h += '<div class="pausebag-e pv-line">' + x + '</div>'; }
   return h;
@@ -9026,6 +9161,7 @@ function levelUp(pvFree) { // 0.19b1: pvFree = a Slayer contract reward hand (no
   try { picks = pvFree ? pvRewardPicks() : pickUpgrades(); } catch (err) { picks = []; }
   if (!picks || picks.length === 0) picks = upgrades.filter(u => !u[3] && !cardCapped(u)).slice(0, 3);
   if (!picks.length) picks = [TREASURE_CARD]; // 0.18c2: everything capped
+  if (!pvFree && (TIER_BUILD.on)) picks = optCall('tiers', () => tierPicks(picks), picks); // 0.19b3 card tiers
 
   // 0.4: one function that applies a choice and gets the game running again
   let done = false;
@@ -9036,6 +9172,7 @@ function levelUp(pvFree) { // 0.19b1: pvFree = a Slayer contract reward hand (no
     try {
       const u = picks[idx] || picks[0];
       if (u && typeof u[2] === 'function') u[2](player);
+      if (u && u.tier) tierPicked(u); // 0.19b3
       if (!pvFree) try { evoAfterPick(picks, u); } catch (e2) { noteErr('other', e2, 'evo skip'); } // 0.18d
       applyStyle(player.style);
     } catch (err) { /* 0.4: never stay frozen because an upgrade failed */ }
@@ -9050,8 +9187,8 @@ function levelUp(pvFree) { // 0.19b1: pvFree = a Slayer contract reward hand (no
   // 0.4: show the choices in the regular overlay panel FIRST, before sound or anything else
   try {
     $('panel').innerHTML = (pvFree ? '<h2>📜 CONTRACT DONE!</h2><p>Free card: choose one improvement.</p>' : '<h2>LEVEL UP!</h2><p>Choose one improvement for this run.</p>') +
-      picks.map((u, i) => '<button class="choice' + (u.abilNew ? ' abilcard' : u.atk ? ' atkcard' : '') + (u.evo ? ' evocard' : '') + (u.fuse ? ' fusecard' : '') + (u.pv ? ' pvcard' : '') + '" type="button" data-i="' + i + '"' + (u.pv ? ' data-pv="' + u.pv + '"' : '') + '><strong>' +
-        u[0] + '</strong><span class="small">' + ((u.evo || u.fuse) ? u[1] + '<span class="skiphint">Skip: comes back in 3 levels</span>' : cardText(u)) + '</span></button>').join(''); // 0.8a: tree-aware text
+      picks.map((u, i) => '<button class="choice' + (u.abilNew ? ' abilcard' : u.atk ? ' atkcard' : '') + (u.evo ? ' evocard' : '') + (u.fuse ? ' fusecard' : '') + (u.pv ? ' pvcard' : '') + (u.tier ? ' tier-' + TIERS[u.tier].key : '') + '" type="button" data-i="' + i + '"' + (u.pv ? ' data-pv="' + u.pv + '"' : '') + (u.tier ? ' data-tier="' + u.tier + '"' : '') + '>' + (u.tier ? '<span class="tiertag">' + TIERS[u.tier].label + '</span>' : '') + '<strong>' +
+        u[0] + '</strong><span class="small">' + ((u.evo || u.fuse) ? u[1] + '<span class="skiphint">Skip: comes back in 3 levels</span>' : u.tier ? u.tierText : cardText(u)) + '</span></button>').join(''); // 0.19b3 tier tag (outside <strong>) // 0.8a: tree-aware text
     $('overlay').style.display = 'flex';
     $('panel').querySelectorAll('button[data-i]').forEach(btn => {
       btn.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); choose(+btn.dataset.i); };
@@ -9144,7 +9281,8 @@ function endRun(reason, extra) {
     const keptName = kept && itemDef(kept.id) ? (itemDef(kept.id).icon + ' ' + itemDef(kept.id).n) : '';
     persist();
     let evoLine = ''; try { evoLine = evoEndLine(); } catch (e) {} // 0.18d
-    lastRunSummary = { evoLine, afkSecs, afkNew, afkCls, afkBestSecs: (afkCls && save.afkBest && save.afkBest[afkCls]) ? save.afkBest[afkCls].secs : 0, afkFort: fortPct(), msRenownPaid, msRenownLost: reason === 'extract' ? 0 : msRenown, msBonus, msReached: msIdx, deepDelve, earned, paid, mul, bagBonus, coinLine, reason, extractRenown, keptName, trophyRenown, miniKills, miniTrophies,
+    let luckLine = ''; try { luckLine = luckEndLine(); } catch (e) {} // 0.19b3
+    lastRunSummary = { evoLine, luckLine, afkSecs, afkNew, afkCls, afkBestSecs: (afkCls && save.afkBest && save.afkBest[afkCls]) ? save.afkBest[afkCls].secs : 0, afkFort: fortPct(), msRenownPaid, msRenownLost: reason === 'extract' ? 0 : msRenown, msBonus, msReached: msIdx, deepDelve, earned, paid, mul, bagBonus, coinLine, reason, extractRenown, keptName, trophyRenown, miniKills, miniTrophies,
       renownRun, renownEvent, elapsed, kills, chestsOpened, bossesSlain,
       gold: save.gold, renown: save.renown, bossTotal: save.bossTotal, bossBest: save.bossBest };
     runEnded = true;
@@ -9166,6 +9304,7 @@ function endRun(reason, extra) {
     <h2>${title}</h2>
     <p class="coinmath">${sum.coinLine || ''}</p>
     ${sum.evoLine ? '<p class="small" id="evoLine">' + sum.evoLine + '</p>' : ''}
+    ${sum.luckLine ? '<p class="small" id="luckLine">' + sum.luckLine + '</p>' : ''}
     <p>You survived <b>${fmt(sum.elapsed)}</b> and defeated <b>${sum.kills}</b> enemies.<br>
        Chests opened: <b>${sum.chestsOpened}</b><br><!-- 0.5 -->
        Bosses slain: <b>${sum.bossesSlain}</b>${sum.miniKills ? ' · mini bosses <b>' + sum.miniKills + '</b>' : ''}${keptLine}</p><!-- 0.6 / 0.16a -->
@@ -10781,7 +10920,8 @@ if (DEBUG) {
     saveInfo: () => JSON.parse(JSON.stringify(saveLoadInfo)),
     caps: () => ({ bitAt: capsBitAt, hits: Object.assign({}, capsHits), crit: player ? critNow() : 0, critMul: player ? critMulNow() : 0, cardN: player ? Object.assign({}, player.cardN || {}) : {}, hpCardAdd: player ? player.hpCardAdd || 0 : 0, hpBase: player ? player.hpBase : 0 }),
     fortitude: (cls) => ({ F: cls ? fortitudeFor(cls) : fortF, e: cls ? Math.pow(fortitudeFor(cls) / 100, 2) : fortE, parts: fortParts(cls || (player && player.style) || lastClass || 'melee') }),
-    setFortitude: v => { fortOverride = (v == null || v === '') ? null : +v; return fortOverride; } // applies from the next run (debug only)
+    setFortitude: v => { fortOverride = (v == null || v === '') ? null : +v; return fortOverride; }, // applies from the next run (debug only)
+    tiers: () => tierDebug(), tierOdds: t => tierOdds(t), luckItemOdds: (t, L) => luckItemOdds(t, L), tierOddsAt: L => tierOddsAt(L), luckLq: L => luckLq(L) // 0.19b3
   };
   if (DEBUG_DPS) setTimeout(() => { try { labOpen(); } catch (e) {} }, 50);
 }
