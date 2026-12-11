@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0c1410">
-<title>Last Stand — Prototype 0.19b3</title>
+<title>Last Stand — Prototype 0.19b4</title>
 <style>
 :root{
   --bg:#0c1410;--panel:#1a2a20;--gold:#e8c56a;--ink:#f3efe0;--muted:#a8b5a0;
@@ -393,7 +393,7 @@ body.bagging #dpsMeter{pointer-events:none}
 <div id="overlay">
   <div class="panel menu-tight" id="panel">
     <h1>LAST STAND</h1>
-    <div class="small">A RuneScape-flavored horde survivor · Prototype 0.19b3</div><!-- 0.13b: bag tooltips + pause-bag, food is passive gear, late hits have a small floor so trash is never zero-threat. 0.13a: long-haul foundations (freeze fix, orb/chest caps, trash scale after 5:00, gold rounding). 0.12c: unique unequip + item-chest banner; 0.12b: after a dragon kill, death is resolved before a level-up or bag sheet so the run can actually end and a new run can start. 0.12a: live DPS meter, hitsplats, goal text, minimap, clearer spell shapes. 0.11e: level-up cards that copied a generic stat were reworked; picker skips same-stat pairs and used one-shot cards. 0.11d: thrall HP scales with run time; 0.11c: Penance horn; 0.11b: synth SFX; 0.11a: new classes; 0.10a: items + 5-slot bag -->
+    <div class="small">A RuneScape-flavored horde survivor · Prototype 0.19b4</div><!-- 0.13b: bag tooltips + pause-bag, food is passive gear, late hits have a small floor so trash is never zero-threat. 0.13a: long-haul foundations (freeze fix, orb/chest caps, trash scale after 5:00, gold rounding). 0.12c: unique unequip + item-chest banner; 0.12b: after a dragon kill, death is resolved before a level-up or bag sheet so the run can actually end and a new run can start. 0.12a: live DPS meter, hitsplats, goal text, minimap, clearer spell shapes. 0.11e: level-up cards that copied a generic stat were reworked; picker skips same-stat pairs and used one-shot cards. 0.11d: thrall HP scales with run time; 0.11c: Penance horn; 0.11b: synth SFX; 0.11a: new classes; 0.10a: items + 5-slot bag -->
     <p>Beyond the old frontier, the dead are stirring. Survive, gather XP, and extract at the shrine after the first dragon. Death keeps half your coins.</p>
     <p><b>Move</b> left side / WASD · <b>Combat</b> auto · <b>Dash</b> Space · <b>Special</b> on cooldown.</p>
     <!-- 0.9c: class dropdown (keeps Shop/Training/Mastery on-screen on small phones) -->
@@ -4880,7 +4880,6 @@ function itemClone(id, qty) { return { id: typeof id === 'string' ? id : id.id, 
 
 function rollItemTier(royal) {
   const t = elapsed, r = rngNext('loot');
-  if (!royal) { const L = luckLq(); if (L > 0) return luckItemTier(t, r, L); } // 0.19b3 Luck: thresholds only, instant
   if (royal) {
     if (r < 0.20) return 'uncommon';
     if (r < 0.75) return 'rare';
@@ -5542,9 +5541,7 @@ var msIdx = 0, msNextAt = 300, msBonus = 0, msRenown = 0, msTrophy = 0;
 function resetMilestones() { msIdx = 0; msNextAt = msDef(0).t; msBonus = 0; msRenown = 0; msTrophy = 0; plantHinted = false; }
 function rollMsItem(k) {
   const r = rngNext('loot');
-  const lf = luckLq(), lm = 1 + 0.5 * lf; // 0.19b3 Luck: loot strength Lq (1 at luck 20); thresholds only
-  const tier = k === 'r25' ? (r < 0.25 * lm ? 'rare' : 'uncommon') : k === 'deep' ? (r < 0.10 * lm ? 'unique' : 'rare') : (lf > 0 && r < 0.05 * lf ? 'unique' : 'rare');
-  if (lf > 0) luckNote('ms', tier, k === 'r25' ? (r < 0.25 ? 'rare' : 'uncommon') : k === 'deep' ? (r < 0.10 ? 'unique' : 'rare') : 'rare');
+  const tier = k === 'r25' ? (r < 0.25 ? 'rare' : 'uncommon') : k === 'deep' ? (r < 0.10 ? 'unique' : 'rare') : 'rare';
   const pool = ITEM_POOL[tier];
   return itemClone(pool[Math.floor(rngNext('loot') * pool.length)], 1);
 }
@@ -7141,9 +7138,7 @@ function miniDefeated(e) {
   }
   if (dropChest(e.x, e.y, false)) { const c = chests[chests.length - 1]; c.rolls = 1; c.mini = true; }
   const r = rngNext('loot'); // small luck roll on top of the cache (never the magnet)
-  const mlm = 1 + 0.5 * luckLq(); // 0.19b3 Luck: bonus drop odds x(1 + 0.5 Lq); thresholds only
-  const tier = r < 0.015 * mlm ? 'unique' : r < 0.075 * mlm ? 'rare' : null;
-  if (mlm > 1) luckNote('mini', tier, r < 0.015 ? 'unique' : r < 0.075 ? 'rare' : null);
+  const tier = r < 0.015 ? 'unique' : r < 0.075 ? 'rare' : null;
   if (tier && ITEM_POOL[tier] && ITEM_POOL[tier].length) {
     const pool = ITEM_POOL[tier], id = pool[Math.floor(rngNext('loot') * pool.length)];
     groundItems.push({ x: e.x + randIn('loot', -30, 30), y: e.y + randIn('loot', -30, 30), id, qty: 1, t: 0 });
@@ -8309,9 +8304,9 @@ const PASSIVES = [
 const TIER_BUILD = { on: true, force: '' };
 const LUCK_BUILD = { on: true };
 const TIERS = {
-  common: { key: 'c', mul: 0.90, p: 0.60, label: 'COMMON' },
-  rare:   { key: 'r', mul: 1, p: 0.28, label: '◆ RARE' },
-  epic:   { key: 'e', mul: 1.50, p: 0.12, label: '◆◆ EPIC' }
+  common: { key: 'c', mul: 0.80, p: 0.85, label: 'COMMON' },
+  rare:   { key: 'r', mul: 1.40, p: 0.125, label: '◆ RARE' },
+  epic:   { key: 'e', mul: 2.40, p: 0.025, label: '◆◆ EPIC' }
 };
 const TIER_CARDS = { // base value -> card text (v = base x tier multiplier)
   'Keen edge':          { v: 22,  t: v => 'Increase weapon damage by ' + tierNum(v) + '%.' },
@@ -8324,17 +8319,16 @@ const TIER_CARDS = { // base value -> card text (v = base x tier multiplier)
   'Bloodlust':          { v: 1.5, t: v => 'Regenerate ' + tierNum(v, 2) + ' HP per second (regen cap 4, slowing to 6).' },
   'Critical eye':       { v: 10,  t: v => '+' + tierNum(v) + '% crit chance.' }
 };
-const LUCK = { S: 0.60, K: 40, stepBase: 4, ref: 20, toRare: 0.4, chest: 0.10, chestRare: 0.6, uniq: 0.75, cache: 0.5, rareCacheUniq: 0.05, w: 1, cardMul: { common: 1, rare: 1.5, epic: 2 } };
+const LUCK = { S: 0.35, K: 40, stepBase: 2, toRare: 0.65, early: 3, w: 1, cardMul: { common: 1, rare: 1.5, epic: 2 } }; // 0.19b4: level-up cards only (no chest / cache / mini-boss terms)
 if (LUCK_BUILD.on) PASSIVES.push({ id: 'luck', name: 'Luck', icon: '🍀', max: Infinity, fromLevel: 4,
-  text: r => 'Better stat-card tiers and better chest, cache and mini-boss loot, starting now.' });
+  text: r => 'Better Rare and Epic level-up cards, starting now. Luck never changes chests or loot.' });
 const TIERS_ST = { fails: 0 };
 function tierNum(v, d) { const q = Math.pow(10, d || 1); return String(Math.round(v * q + 1e-9) / q); }
 function validateTiers() {
   let sum = 0, ev = 0; for (const k in TIERS) { const T = TIERS[k]; if (!(T.mul > 0 && T.mul <= 3 && T.p >= 0 && T.p <= 1)) throw new Error('TIERS row ' + k); sum += T.p; ev += T.p * T.mul; }
   if (Math.abs(sum - 1) > 1e-6) throw new Error('TIERS odds sum ' + sum);
   for (const n in TIER_CARDS) if (!upgrades.find(u => u[0] === n && !u[3])) throw new Error('TIER_CARDS ' + n);
-  if (!(LUCK.S >= 0 && LUCK.K > 0 && LUCK.ref > 0 && LUCK.chest >= 0 && LUCK.chest <= 0.2 && LUCK.uniq >= 0 && LUCK.uniq <= 1.5 && LUCK.cache >= 0 && LUCK.cache <= 1)) throw new Error('LUCK numbers');
-  if (LUCK.S > TIERS.common.p) throw new Error('LUCK S > common');
+  if (!(LUCK.S >= 0 && LUCK.S <= 1 && LUCK.K > 0 && LUCK.toRare >= 0 && LUCK.toRare <= 1 && LUCK.early >= 0 && LUCK.early <= 10)) throw new Error('LUCK numbers');
   TIERS_ST.ev = ev;
 }
 if (TIER_BUILD.on || LUCK_BUILD.on) optInit('tiers', validateTiers);
@@ -8342,38 +8336,20 @@ function tiersLive() { return TIER_BUILD.on && !!OPT.tiers && OPT.tiers.ok && !!
 function luckLive() { return LUCK_BUILD.on && pvLive() && !!OPT.tiers && OPT.tiers.ok; }
 function luckPts() { if (!luckLive() || !player) return 0; const L = +player._luckPts || 0; return L > 0 && isFinite(L) ? L : 0; } // luck points this run (no save field)
 function luckCurve(L) { return L > 0 ? L / (L + LUCK.K) : 0; } // slowing returns, no cap: 0 -> 1 but never reaches it
-function luckLq(L) { if (L == null) L = luckPts(); return L > 0 ? luckCurve(L) / luckCurve(LUCK.ref) : 0; } // loot strength (1 at luck 20, -> (ref+K)/ref)
-function luckStep(n) { return n + 4; } // r6: pick n adds n+4 points (x card tier): 5, 6, 7, 8, ... (r5 was n+1)
+function luckStep(n) { return n + 2; } // 0.19b4: pick n adds n+2 points (x card tier): 3, 4, 5, 6, ... (0.19b3 was n+4)
+function pct1(x) { return String(Math.round(x * 1000) / 10); }
 function luckFmt(v) { return String(Math.round(v * 10) / 10); }
 function luckAdd(amt) { if (!player) return; const n = cardPicks('Luck'); const a = amt > 0 && isFinite(amt) ? amt : luckStep(n); player._luckPts = (+player._luckPts || 0) + a; }
 function luckCard(R) { // 0.19b3: the Luck card rolls its own tier (same luck-improved odds, own hash) and shows +points
   const n = pvRank('luck') + 1, k = optOn('tiers') ? tierRoll('Luck') : 'common', pts = luckStep(n) * LUCK.cardMul[k], cur = luckPts();
-  const e0 = Math.round(tierOdds().epic * 100), e1 = Math.round(tierOddsAt(cur + pts).epic * 100);
+  const e0 = pct1(tierOdds().epic), e1 = pct1(tierOddsAt(cur + pts).epic);
   const c = [R.icon + ' Luck +' + luckFmt(pts), '', p => pvTake('luck', pts)];
-  c.pv = 'luck'; c.tier = k; c.tierText = 'Run passive · Luck ' + luckFmt(cur) + ' → ' + luckFmt(cur + pts) + '. Better card tiers and loot, starting now (Epic cards ' + e0 + '% → ' + e1 + '%).'; c[1] = c.tierText;
+  c.pv = 'luck'; c.tier = k; c.tierText = 'Run passive · Luck ' + luckFmt(cur) + ' → ' + luckFmt(cur + pts) + '. Better level-up card tiers, starting now (Epic cards ' + e0 + '% → ' + e1 + '%). Never changes loot.'; c[1] = c.tierText;
   return c;
 }
-function luckSt() { return player ? (player._luck || (player._luck = { finds: 0, ms: 0, mini: 0 })) : { finds: 0, ms: 0, mini: 0 }; }
-function luckNote(k, got, base) { const RK = { common: 0, uncommon: 1, rare: 2, unique: 3 }; if ((RK[got] == null ? -1 : RK[got]) > (RK[base] == null ? -1 : RK[base])) { const L = luckSt(); if (k === 'item') L.finds++; else L[k]++; } }
-function baseItemTier(t, r) {
-  if (t < 300) return r < 0.80 ? 'common' : r < 0.98 ? 'uncommon' : 'rare';
-  if (t < 600) return r < 0.55 ? 'common' : r < 0.90 ? 'uncommon' : r < 0.99 ? 'rare' : 'unique';
-  return r < 0.35 ? 'common' : r < 0.75 ? 'uncommon' : r < 0.95 ? 'rare' : 'unique';
-}
-function luckItemOdds(t, L) { // 0.19b3: chest item tier odds at time t with loot strength L = Lq (rare/unique moved by thresholds only)
-  const b = t < 300 ? { c: 0.80, u: 0.18, r: 0.02, q: 0 } : t < 600 ? { c: 0.55, u: 0.35, r: 0.09, q: 0.01 } : { c: 0.35, u: 0.40, r: 0.20, q: 0.05 };
-  const sh = Math.min(b.c, LUCK.chest * L), q = b.q * (1 + LUCK.uniq * L);
-  return { c: b.c - sh, u: b.u + (1 - LUCK.chestRare) * sh, r: b.r + LUCK.chestRare * sh - (q - b.q), q };
-}
-function luckItemTier(t, r, L) {
-  const o = luckItemOdds(t, L);
-  const tier = r < o.c ? 'common' : r < o.c + o.u ? 'uncommon' : r < o.c + o.u + o.r ? 'rare' : 'unique';
-  luckNote('item', tier, baseItemTier(t, r));
-  return tier;
-}
 function tierOdds() { return tierOddsAt(luckPts()); }
-function tierOddsAt(L) { // 0.19b3: card tier odds at luck L (Luck moves S x L/(L+K) out of Common: 40% Rare / 60% Epic)
-  const s = Math.min(TIERS.common.p, LUCK.S * luckCurve(L));
+function tierOddsAt(L) { // 0.19b4: Luck moves S x f(L) of the Common share up (65% to Rare / 35% to Epic); f = L/(L+K), never reaches 1
+  const s = Math.min(TIERS.common.p, LUCK.S * luckCurve(L) * TIERS.common.p);
   return { common: TIERS.common.p - s, rare: TIERS.rare.p + LUCK.toRare * s, epic: TIERS.epic.p + (1 - LUCK.toRare) * s };
 }
 function tierNameHash(n) { let h = 2166136261; for (let i = 0; i < n.length; i++) { h ^= n.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
@@ -8381,6 +8357,7 @@ function tierHash(n) { return mix32(Math.imul((runSeed | 0) + 41, 613) ^ mix32((
 function tierRoll(n) { // epic first, so Luck only ever upgrades the same roll
   if (TIER_BUILD.force && TIERS[TIER_BUILD.force]) return TIER_BUILD.force;
   const h = tierHash(n), o = tierOdds();
+  if (player && (player.level | 0) <= LUCK.early) return h < o.epic ? 'common' : h < o.epic + o.rare ? 'rare' : 'common'; // 0.19b4: no Epic in the first 2 level-ups (a would-be Epic is Common; the Rare share is untouched)
   return h < o.epic ? 'epic' : h < o.epic + o.rare ? 'rare' : 'common';
 }
 function tierCard(u, k) {
@@ -8404,10 +8381,10 @@ function tierFail(e) { TIERS_ST.fails++; if (OPT.tiers) { OPT.tiers.ok = false; 
 function luckPill() { const L = luckPts(); return L > 0 ? '<div class="pill">🍀 Luck ' + luckFmt(L) + '</div>' : ''; }
 function luckEndLine() {
   if (!player) return ''; const r = LUCK_BUILD.on ? cardPicks('Luck') : 0; if (r <= 0) return '';
-  const L = luckSt(), e = player._tierN ? player._tierN.picked.epic : 0;
-  return '🍀 Luck ' + luckFmt(+player._luckPts || 0) + ' (' + r + (r === 1 ? ' pick' : ' picks') + ') · Epic cards ' + e + ' · lucky finds ' + (L.finds + L.ms + L.mini);
+  const e = player._tierN ? player._tierN.picked.epic : 0;
+  return '🍀 Luck ' + luckFmt(+player._luckPts || 0) + ' (' + r + (r === 1 ? ' pick' : ' picks') + ') · Epic cards ' + e;
 }
-function tierDebug() { return { build: Object.assign({}, TIER_BUILD), luck: Object.assign({}, LUCK_BUILD), opt: OPT.tiers || null, ev: TIERS_ST.ev, fails: TIERS_ST.fails, odds: player ? tierOdds() : null, L: player ? luckPts() : 0, Lq: player ? luckLq() : 0, n: player && player._tierN ? JSON.parse(JSON.stringify(player._tierN)) : null, luckSt: player ? Object.assign({}, luckSt()) : null, TM }; }
+function tierDebug() { return { build: Object.assign({}, TIER_BUILD), luck: Object.assign({}, LUCK_BUILD), opt: OPT.tiers || null, ev: TIERS_ST.ev, fails: TIERS_ST.fails, odds: player ? tierOdds() : null, L: player ? luckPts() : 0, n: player && player._tierN ? JSON.parse(JSON.stringify(player._tierN)) : null, TM }; }
 const PV_BY_ID = {}; for (const R of PASSIVES) PV_BY_ID[R.id] = R;
 const PVS = { fails: 0, stats: { offers: 0, taken: {}, tasks: 0, hands: 0, napKills: 0, bursts: 0, burstT: 0, vgCharge: 0, vgUse: 0, vgSkipCrit: 0, totemSpawns: 0 } };
 function validatePassives() {
@@ -8587,7 +8564,7 @@ function pvPauseHtml() {
     if (R.id === 'contract') { const p = pvSt(); x += 'free card picks ' + (p.hands + p.due) + '/' + R.hands + ' (moving kills only)'; }
     else if (R.id === 'totem') x += 'enemies +' + Math.round(R.hp * r * 100) + '% HP, +' + Math.round(R.dmg * r * 100) + '% damage; you +' + Math.round(R.xp * r * 100) + '% XP';
     else if (R.id === 'agility') x += 'burst +' + Math.round(R.burst * 100) + '% speed every ' + R.need[r - 1] + 's of nonstop moving';
-    else if (R.id === 'luck') x = R.icon + ' <b>Luck ' + luckFmt(luckPts()) + ':</b> Epic cards ' + Math.round(tierOdds().epic * 100) + '%, chest rare+ ' + Math.round((function(o){ return (o.r + o.q) * 100; })(luckItemOdds(elapsed, luckLq()))) + '%'; // 0.19b3
+    else if (R.id === 'luck') x = R.icon + ' <b>Luck ' + luckFmt(luckPts()) + ':</b> Epic cards ' + pct1(tierOdds().epic) + '%, Rare ' + pct1(tierOdds().rare) + '% (level-up cards only)'; // 0.19b4
     else x += 'next main hit after a hit ×' + R.mul + ' (once per ' + R.cd + 's)';
     h += '<div class="pausebag-e pv-line">' + x + '</div>'; }
   return h;
@@ -10921,7 +10898,7 @@ if (DEBUG) {
     caps: () => ({ bitAt: capsBitAt, hits: Object.assign({}, capsHits), crit: player ? critNow() : 0, critMul: player ? critMulNow() : 0, cardN: player ? Object.assign({}, player.cardN || {}) : {}, hpCardAdd: player ? player.hpCardAdd || 0 : 0, hpBase: player ? player.hpBase : 0 }),
     fortitude: (cls) => ({ F: cls ? fortitudeFor(cls) : fortF, e: cls ? Math.pow(fortitudeFor(cls) / 100, 2) : fortE, parts: fortParts(cls || (player && player.style) || lastClass || 'melee') }),
     setFortitude: v => { fortOverride = (v == null || v === '') ? null : +v; return fortOverride; }, // applies from the next run (debug only)
-    tiers: () => tierDebug(), tierOdds: t => tierOdds(t), luckItemOdds: (t, L) => luckItemOdds(t, L), tierOddsAt: L => tierOddsAt(L), luckLq: L => luckLq(L) // 0.19b3
+    tiers: () => tierDebug(), tierOdds: t => tierOdds(t), tierOddsAt: L => tierOddsAt(L), luckStep: n => luckStep(n) // 0.19b4
   };
   if (DEBUG_DPS) setTimeout(() => { try { labOpen(); } catch (e) {} }, 50);
 }
