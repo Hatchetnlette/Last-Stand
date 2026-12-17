@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0c1410">
-<title>Last Stand — Prototype 0.19d</title>
+<title>Last Stand — Prototype 0.19d2</title>
 <style>
 :root{
   --bg:#0c1410;--panel:#1a2a20;--gold:#e8c56a;--ink:#f3efe0;--muted:#a8b5a0;
@@ -396,7 +396,7 @@ body.bagging #dpsMeter{pointer-events:none}
 <div id="overlay">
   <div class="panel menu-tight" id="panel">
     <h1>LAST STAND</h1>
-    <div class="small">A RuneScape-flavored horde survivor · Prototype 0.19d</div><!-- 0.13b: bag tooltips + pause-bag, food is passive gear, late hits have a small floor so trash is never zero-threat. 0.13a: long-haul foundations (freeze fix, orb/chest caps, trash scale after 5:00, gold rounding). 0.12c: unique unequip + item-chest banner; 0.12b: after a dragon kill, death is resolved before a level-up or bag sheet so the run can actually end and a new run can start. 0.12a: live DPS meter, hitsplats, goal text, minimap, clearer spell shapes. 0.11e: level-up cards that copied a generic stat were reworked; picker skips same-stat pairs and used one-shot cards. 0.11d: thrall HP scales with run time; 0.11c: Penance horn; 0.11b: synth SFX; 0.11a: new classes; 0.10a: items + 5-slot bag -->
+    <div class="small">A RuneScape-flavored horde survivor · Prototype 0.19d2</div><!-- 0.13b: bag tooltips + pause-bag, food is passive gear, late hits have a small floor so trash is never zero-threat. 0.13a: long-haul foundations (freeze fix, orb/chest caps, trash scale after 5:00, gold rounding). 0.12c: unique unequip + item-chest banner; 0.12b: after a dragon kill, death is resolved before a level-up or bag sheet so the run can actually end and a new run can start. 0.12a: live DPS meter, hitsplats, goal text, minimap, clearer spell shapes. 0.11e: level-up cards that copied a generic stat were reworked; picker skips same-stat pairs and used one-shot cards. 0.11d: thrall HP scales with run time; 0.11c: Penance horn; 0.11b: synth SFX; 0.11a: new classes; 0.10a: items + 5-slot bag -->
     <p>Beyond the old frontier, the dead are stirring. Survive, gather XP, and extract at the shrine after the first dragon. Death keeps half your coins.</p>
     <p><b>Move</b> left side / WASD · <b>Combat</b> auto · <b>Dash</b> Space · <b>Special</b> on cooldown.</p>
     <!-- 0.9c: class dropdown (keeps Shop/Training/Mastery on-screen on small phones) -->
@@ -1613,6 +1613,7 @@ function drawMinimap(force) {
     m.fillRect(p.x - s / 2, p.y - s / 2, s, s);
     m.strokeRect(p.x - s / 2, p.y - s / 2, s, s);
   }
+  if (BUFF19D2) { m.fillStyle = '#c08aff'; for (const b of mapBuffs) { const p = clampEdge(toX(b.x), toY(b.y), 5); m.beginPath(); m.arc(p.x, p.y, 2.6, 0, 7); m.fill(); } } // 0.19d2
   // ground items
   m.fillStyle = '#8ecf7a';
   for (const g of groundItems) {
@@ -2790,6 +2791,7 @@ function start(k) {
   playing = true; paused = false; leveling = false;
   // 0.5: fresh chests and buffs every run
   chests = []; chestsOpened = 0; nextChestAt = CHEST19D ? ch19Reset() : 60; phoenix = false; bannerTimer = 0; // 0.19d: first timed chest at 2:00
+  bf19Reset(); // 0.19d2: map buffs + their schedule
   bag = []; groundItems = []; bagging = false; bagQueue = []; bagPending = []; bagTipIdx = -1;
   player.lifeUsed = false; player.chewLock = 0; player.maulCd = 0;
   player.potAtk = 0; player.potPray = 0; player.potBrew = 0; player.potStam = 0; player.brewOver = 0;
@@ -5625,6 +5627,7 @@ function ch19CardOpt(tier) {
   return { kind: 'card', id: u[0], tag: TIERS[tier].label, tk: TIERS[tier].key, name: '⭐ ' + u[0], text: c.tierText, apply: () => { c[2](player); CH19_ST.cards++; return null; }, rec: { kind: 'card', id: u[0], tier } };
 }
 function ch19Opts(tier) { // timed chest: item + (2nd item | spike | treasure) + (card | treasure | spike | phoenix), kinds never repeat
+  if (BUFF19D2) return bf19ChestOpts(tier); // 0.19d2: no 30 s spikes in chests
   const o = [ch19ItemOpt(tier, false, [])];
   const k2 = ch19Pickw(CH19.w2);
   o.push(k2 === 'item' ? ch19ItemOpt(tier, false, [o[0].id]) : k2 === 'spike' ? ch19SpikeOpt(false) : ch19TreasureOpt());
@@ -5635,9 +5638,140 @@ function ch19Opts(tier) { // timed chest: item + (2nd item | spike | treasure) +
   return o.filter(Boolean);
 }
 function ch19RoyalOpts(tier) { // royal: rare+ item, free stat card at the royal tier (or a 2nd rare+ item), royal double spike
+  if (BUFF19D2) return bf19RoyalOpts(tier); // 0.19d2: 2nd distinct rare+ item replaces the double spike
   const it = ch19ItemOpt(tier, true, []);
   return [it, ch19CardOpt(tier) || ch19ItemOpt(tier, true, [it.id]), ch19SpikeOpt(true)].filter(Boolean);
 }
+/* ========== 0.19d2: TIMED MAP BUFFS (Hatch t187u-t190u) ========== */
+// Data-driven: BF19 holds every number. BUFF19D2 = false -> no hook runs (plays exactly like 0.19d).
+const BUFF19D2 = true;
+const BF19 = { dMin: 260, dMax: 420, dLo: 240, dHi: 460, sep: 70, tries: 24, maxWait: 2, r: 18, keys: ['dagger', 'recoil', 'glory', 'boots'],
+  w2: [['item', 0.40], ['treasure', 1 - 0.40]],
+  w3: [['card', CH19.w3[0][1]], ['treasure', 0.25], ['item', 0.40], ['phoenix', 0.12]] };
+var mapBuffs = [], nextBuffAt = Infinity;
+const BF19_ST = { timedN: 0, scheduled: 0, spawned: 0, faded: 0, picked: 0, picks: {}, fails: 0, sched: [], spawns: [] };
+function bf19Reset() { mapBuffs = []; nextBuffAt = Infinity; BF19_ST.timedN = 0; BF19_ST.scheduled = 0; BF19_ST.spawned = 0; BF19_ST.faded = 0; BF19_ST.picked = 0; BF19_ST.picks = {}; BF19_ST.sched = []; BF19_ST.spawns = []; }
+function bf19AfterChest() { // called once per timed chest spawn, after nextChestAt moved on
+  const n = ++BF19_ST.timedN;
+  if (n % 2 === 0) return false; // even chests: skip -> one buff every other gap
+  nextBuffAt = elapsed + (nextChestAt - elapsed) / 2; BF19_ST.scheduled++; BF19_ST.sched.push({ chest: n, at: Math.round(elapsed * 10) / 10, buffAt: Math.round(nextBuffAt * 10) / 10, next: Math.round(nextChestAt * 10) / 10 });
+  return true;
+}
+function bf19Clear(x, y) {
+  for (const c of chests) if (!c.got && Math.hypot(c.x - x, c.y - y) < BF19.sep) return false;
+  for (const b of mapBuffs) if (Math.hypot(b.x - x, b.y - y) < BF19.sep) return false;
+  if (extractShrine && Math.hypot(extractShrine.x - x, extractShrine.y - y) < BF19.sep + EXTRACT_SHRINE_R) return false;
+  if (boss && Math.hypot(boss.x - x, boss.y - y) < BF19.sep + (boss.r || 40)) return false;
+  return true;
+}
+function bf19Spawn(force) {
+  let spot = null, fb = null;
+  for (let i = 0; i < BF19.tries && !spot; i++) {
+    const a = rngNext('loot') * Math.PI * 2, r = BF19.dMin + rngNext('loot') * (BF19.dMax - BF19.dMin);
+    const q = ch19Walk(player.x + Math.cos(a) * r, player.y + Math.sin(a) * r, 80); if (!q) continue;
+    const d = Math.hypot(q.x - player.x, q.y - player.y);
+    if (d >= BF19.dLo && d <= BF19.dHi && bf19Clear(q.x, q.y)) spot = q; else if (!fb && d >= BF19.dLo && d <= 700) fb = q;
+  }
+  if (!spot) spot = fb;
+  if (!spot) { const a = rngNext('loot') * Math.PI * 2; for (let r = BF19.dMin; r <= 1200 && !spot; r += 30) { const q = ch19Walk(player.x + Math.cos(a) * r, player.y + Math.sin(a) * r, 0); if (q) spot = q; } }
+  if (!spot) { BF19_ST.fails++; return null; }
+  const id = force && BUFFS[force] ? force : BF19.keys[Math.floor(rngNext('loot') * BF19.keys.length)];
+  const b = { x: spot.x, y: spot.y, id, t: Math.random() * 6, born: elapsed, n: ++BF19_ST.spawned };
+  mapBuffs.push(b); BF19_ST.spawns.push({ t: Math.round(elapsed * 10) / 10, id, d: Math.round(Math.hypot(b.x - player.x, b.y - player.y)) });
+  let faded = 0;
+  while (mapBuffs.length > BF19.maxWait) { // a 3rd waiting buff fades the oldest, with no reward
+    const old = mapBuffs.shift(); BF19_ST.faded++; faded++;
+    for (let i = 0; i < 12; i++) { const an = Math.random() * 6.283, v = frand(30, 90); particles.push({ x: old.x, y: old.y, vx: Math.cos(an) * v, vy: Math.sin(an) * v, life: 0.5, color: '#9a7ad0', size: 3 }); }
+  }
+  const B = BUFFS[id];
+  banner('✨ ' + B.icon + ' ' + B.n + ' appeared!', 'Walk over it for a 30s boost · follow the violet arrow' + (faded ? ' · an old one faded' : ''), 2);
+  return b;
+}
+function bf19Pick(b) {
+  const k = giveSpike(b.id), B = BUFFS[k];
+  BF19_ST.picked++; BF19_ST.picks[k] = (BF19_ST.picks[k] || 0) + 1;
+  floats.push({ x: player.x, y: player.y - 30, text: B.icon + ' ' + B.n + ' · 30s', life: 1.3, vy: -30, color: '#d8b8ff' });
+  banner(B.icon + ' ' + B.n + '!', B.d, 2.2);
+  for (let i = 0; i < 18; i++) { const an = Math.random() * 6.283, v = frand(50, 150); particles.push({ x: b.x, y: b.y, vx: Math.cos(an) * v, vy: Math.sin(an) * v, life: 0.5, color: i % 2 ? '#7ef0ff' : '#c08aff', size: 4 }); }
+  try { sfx('pickup'); } catch (e) {}
+  return k;
+}
+function bf19Update(dt) {
+  try {
+    if (elapsed >= nextBuffAt) { nextBuffAt = Infinity; bf19Spawn(); }
+    for (const b of mapBuffs) {
+      b.t += dt;
+      if (Math.hypot(player.x - b.x, player.y - b.y) < player.r + BF19.r) { b.got = true; bf19Pick(b); }
+    }
+    if (mapBuffs.some(b => b.got)) mapBuffs = mapBuffs.filter(b => !b.got);
+  } catch (e) { BF19_ST.fails++; noteErr('other', e, 'buff19d2'); }
+}
+function bf19Draw() {
+  for (const b of mapBuffs) {
+    const bob = Math.sin(b.t * 3) * 3, pu = 0.5 + 0.5 * Math.sin(b.t * 4), y = b.y + bob;
+    ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(b.x, b.y + 17, 13, 5, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(160,100,255,' + (0.20 + 0.16 * pu) + ')'; ctx.beginPath(); ctx.arc(b.x, y, 27 + 3 * pu, 0, 7); ctx.fill();
+    ctx.fillStyle = '#24104a'; ctx.beginPath(); ctx.arc(b.x, y, 15, 0, 7); ctx.fill();
+    ctx.strokeStyle = 'rgba(126,240,255,' + (0.65 + 0.35 * pu) + ')'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(b.x, y, 16, 0, 7); ctx.stroke();
+    ctx.strokeStyle = '#c08aff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(b.x, y, 19.5, b.t * 2, b.t * 2 + 4.2); ctx.stroke();
+    ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '17px system-ui,"Segoe UI Emoji","Noto Color Emoji",sans-serif'; ctx.fillStyle = '#fff';
+    ctx.fillText(BUFFS[b.id].icon, b.x, y + 1);
+    ctx.font = 'bold 10px system-ui,Segoe UI,sans-serif'; ctx.lineWidth = 3; ctx.strokeStyle = '#1a0a30'; ctx.fillStyle = '#bff6ff';
+    ctx.strokeText('30s', b.x, y + 27); ctx.fillText('30s', b.x, y + 27); ctx.restore();
+  }
+}
+function bf19Arrow(b, sx, sy) { // smaller (x0.8) violet pointer + icon, inside the mini-boss safe box (clear of the HUD)
+  if (sx > 0 && sx < W && sy > 0 && sy < H) return;
+  const ang = Math.atan2(sy - H / 2, sx - W / 2), co = Math.cos(ang), si = Math.sin(ang), R = miniArrowRect();
+  const kx = co > 0 ? (R.r - W / 2) / co : co < 0 ? (R.l - W / 2) / co : 1e9, ky = si > 0 ? (R.b - H / 2) / si : si < 0 ? (R.t - H / 2) / si : 1e9;
+  const k = Math.max(20, Math.min(kx, ky) - 4), ax = W / 2 + co * k, ay = H / 2 + si * k;
+  ctx.save(); ctx.translate(ax, ay); ctx.rotate(ang); ctx.scale(0.8, 0.8);
+  ctx.globalAlpha = 0.8 + 0.2 * Math.sin(b.t * 6); ctx.fillStyle = '#c08aff'; ctx.strokeStyle = '#7ef0ff'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(-8, -9); ctx.lineTo(-8, 9); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+  const lx = ax - co * 22, ly = ay - si * 20;
+  ctx.save(); ctx.globalAlpha = 0.95; ctx.fillStyle = 'rgba(36,16,74,0.85)'; ctx.beginPath(); ctx.arc(lx, ly, 10, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#c08aff'; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.font = '12px system-ui,"Segoe UI Emoji","Noto Color Emoji",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.fillText(BUFFS[b.id].icon, lx, ly + 1); ctx.restore();
+}
+function bf19Fill(o, tier, royal) { // a distinct fallback for slot 3 when the rolled kind can't be made
+  const used = o.map(q => q.kind), ids = o.map(q => q.id).filter(Boolean);
+  if (used.indexOf('treasure') < 0) return royal ? bf19RoyalTreasureOpt() : ch19TreasureOpt();
+  const c = used.indexOf('card') < 0 ? ch19CardOpt(tier) : null; if (c) return c;
+  const it = ch19ItemOpt(tier, royal, ids); if (it && ids.indexOf(it.id) < 0) return it;
+  if (!phoenix && used.indexOf('phoenix') < 0) return ch19PhoenixOpt();
+  return null;
+}
+function bf19ChestOpts(tier) { // item + (2nd distinct item | treasure) + (card | treasure | another distinct item | phoenix), kinds in slots 2-3 never repeat
+  const o = [ch19ItemOpt(tier, false, [])];
+  const k2 = ch19Pickw(BF19.w2);
+  let s2 = k2 === 'item' ? ch19ItemOpt(tier, false, [o[0].id]) : null;
+  if (!s2 || s2.id === o[0].id) s2 = ch19TreasureOpt();
+  o.push(s2);
+  const used = o.map(q => q.kind), card = ch19CardOpt(tier);
+  const w3 = BF19.w3.filter(([k]) => k !== o[1].kind && (k !== 'card' || card) && (k !== 'phoenix' || (!phoenix && elapsed >= 300)));
+  const k3 = w3.length ? ch19Pickw(w3) : 'treasure';
+  let s3 = k3 === 'card' ? card : k3 === 'phoenix' ? ch19PhoenixOpt() : k3 === 'item' ? ch19ItemOpt(tier, false, o.map(q => q.id).filter(Boolean)) : (used.indexOf('treasure') < 0 ? ch19TreasureOpt() : null);
+  if (!s3 || (s3.kind === 'item' && o.some(q => q.id === s3.id))) s3 = bf19Fill(o, tier, false);
+  if (s3) o.push(s3);
+  return o.filter(Boolean);
+}
+function bf19RoyalTreasureOpt() {
+  const coins = Math.round((60 + elapsed / 3) * coinMul()), xp = Math.round(player.next * 1.0);
+  return { kind: 'treasure', tag: 'ROYAL TREASURE', tk: 'r', name: '💰 Royal treasure', text: '+' + coins + ' coins and +' + xp + ' XP (a full level).',
+    apply: () => { addRunGold(coins); player.xp += xp; return null; }, rec: { kind: 'treasure', royal: true, coins, xp } };
+}
+function bf19RoyalOpts(tier) { // Rare+ item, tiered stat card, 2nd distinct Rare+ item (pure run power, no spikes)
+  const it = ch19ItemOpt(tier, true, []);
+  let it2 = ch19ItemOpt(tier, true, [it.id]); if (!it2 || it2.id === it.id) it2 = null;
+  const o = [it];
+  let card = ch19CardOpt(tier);
+  if (!card) { const it3 = ch19ItemOpt(tier, true, [it.id, it2 ? it2.id : '']); card = it3 && it3.id !== it.id && (!it2 || it3.id !== it2.id) ? it3 : null; }
+  o.push(card || bf19RoyalTreasureOpt());
+  o.push(it2 || (o[1].kind === 'treasure' ? (phoenix ? null : ch19PhoenixOpt()) : bf19RoyalTreasureOpt()));
+  return o.filter(Boolean);
+}
+function buff19d2Debug() { return { on: BUFF19D2, cfg: JSON.parse(JSON.stringify(BF19)), st: JSON.parse(JSON.stringify(BF19_ST)), nextBuffAt, nextChestAt, waiting: mapBuffs.map(b => ({ id: b.id, x: Math.round(b.x), y: Math.round(b.y), d: Math.round(Math.hypot(b.x - player.x, b.y - player.y)), n: b.n })), spikes: JSON.parse(JSON.stringify(buffs)) }; }
+
 function openChestPick19d(c) {
   let opts, tier;
   try { tier = ch19Tier(!!c.royal); opts = c.royal ? ch19RoyalOpts(tier) : ch19Opts(tier); if (!opts.length || !opts.some(q => q.kind === 'item')) throw new Error('chest19d: bad options'); }
@@ -9660,7 +9794,7 @@ function update(dt) {
   while (elapsed >= nextChestAt) {
     if (CHEST19D) { // 0.19d: every 150 s +-20 s, far away, max 3 waiting
       try { spawnTimedChest19d(); } catch (e) { CH19_ST.fails++; noteErr('other', e, 'chest19d spawn'); if (spawnMinuteChest()) chests[chests.length - 1].rolls = 1; }
-      nextChestAt += ch19Next(); continue;
+      nextChestAt += ch19Next(); if (BUFF19D2) bf19AfterChest(); continue; // 0.19d2: odd chests schedule a map buff halfway to the next chest
     }
     spawnMinuteChest();
     nextChestAt += 60;
@@ -9872,6 +10006,7 @@ function update(dt) {
   }
   chests = chests.filter(c => !c.got);
   enforceChestCap();
+  if (BUFF19D2) bf19Update(dt); // 0.19d2: timed map buffs
 
   // 0.10a: walk over ground items (left from a full bag or a manual drop)
   // 0.11c: left/dropped items are not magneted, and stay ignored until you walk ~72px away.
@@ -10083,6 +10218,7 @@ function draw() {
     ctx.beginPath(); ctx.moveTo(x, y + 7); ctx.lineTo(x + 26, y + 7); ctx.stroke();
     ctx.fillStyle = '#ffd24a'; ctx.fillRect(c.x - 3, y + 5, 6, 6); // lock
   }
+  if (BUFF19D2) bf19Draw(); // 0.19d2
   if (typeof drawExtractShrine === 'function') drawExtractShrine();
   if (typeof drawGroundItems === 'function') drawGroundItems();
 
@@ -10406,6 +10542,7 @@ function draw() {
   // 0.5: gold arrows at the screen edge pointing toward any chest you can't see
   // 0.6: (now shared edgeArrow helper) + a bigger red arrow for the boss
   for (const c of chests) { if (CHEST19D && c.timed) { try { ch19Arrow(c, c.x + ox, c.y + oy); } catch (e) {} continue; } edgeArrow(c.x + ox, c.y + oy, '#ffd24a', '#5e3818', 0.75 + 0.25 * Math.sin(c.t * 5), 1); } // 0.19d
+  if (BUFF19D2) for (const b of mapBuffs) { try { bf19Arrow(b, b.x + ox, b.y + oy); } catch (e) {} } // 0.19d2: small violet pointer
   if (extractShrine) edgeArrow(extractShrine.x + ox, extractShrine.y + oy, '#ffe27a', '#3a2a08', 0.85 + 0.15 * Math.sin((extractShrine.t || 0) * 5), 1.25);
   for (const g of groundItems) edgeArrow(g.x + ox, g.y + oy, '#c8e8a0', '#3a5a30', 0.7 + 0.2 * Math.sin((g.t || 0) * 5), 0.85);
   for (const mag of magnets) edgeArrow(mag.x + ox, mag.y + oy, '#7ae0ff', '#2a6a80', 0.8 + 0.2 * Math.sin((mag.t || 0) * 6), 1.15);
@@ -11070,7 +11207,8 @@ if (DEBUG) {
     fortitude: (cls) => ({ F: cls ? fortitudeFor(cls) : fortF, e: cls ? Math.pow(fortitudeFor(cls) / 100, 2) : fortE, parts: fortParts(cls || (player && player.style) || lastClass || 'melee') }),
     setFortitude: v => { fortOverride = (v == null || v === '') ? null : +v; return fortOverride; }, // applies from the next run (debug only)
     tiers: () => tierDebug(), tierOdds: t => tierOdds(t), tierOddsAt: L => tierOddsAt(L), luckStep: n => luckStep(n), // 0.19b4
-    ch19: () => ch19Debug() // 0.19d
+    ch19: () => ch19Debug(), // 0.19d
+    bf19: () => buff19d2Debug() // 0.19d2
   };
   if (DEBUG_DPS) setTimeout(() => { try { labOpen(); } catch (e) {} }, 50);
 }
