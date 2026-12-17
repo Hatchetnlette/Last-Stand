@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0c1410">
-<title>Last Stand — Prototype 0.19b4</title>
+<title>Last Stand — Prototype 0.19d</title>
 <style>
 :root{
   --bg:#0c1410;--panel:#1a2a20;--gold:#e8c56a;--ink:#f3efe0;--muted:#a8b5a0;
@@ -79,6 +79,9 @@ body.playing #atkHud{display:flex}
 .pausebag-e.rule-line{color:#ffe08a}
 .pausebag-e.pv-line{color:#e0c8ff}
 .choice.pvcard{border-color:#9a7ad0}
+#panel .choice.chestpick{min-height:68px;box-sizing:border-box}/* 0.19d chest pick-1-of-3 */
+.choice.chestpick strong{font-size:15px}
+.ch19title.ct-rare{color:#8cc4ff}.ch19title.ct-epic{color:#ffb070;text-shadow:0 0 8px #ff8a3a88}.ch19title.ct-royal{color:#ffe08a}
 .choice .tiertag{float:right;font-size:10px;font-weight:800;letter-spacing:.5px;line-height:16px;margin-left:6px;padding:0 5px;border-radius:6px}/* 0.19b3 card tiers */
 .choice.tier-c .tiertag{color:#b8bfb0;background:#ffffff14}
 .choice.tier-r{border:2px solid #5aa8ff}
@@ -393,7 +396,7 @@ body.bagging #dpsMeter{pointer-events:none}
 <div id="overlay">
   <div class="panel menu-tight" id="panel">
     <h1>LAST STAND</h1>
-    <div class="small">A RuneScape-flavored horde survivor · Prototype 0.19b4</div><!-- 0.13b: bag tooltips + pause-bag, food is passive gear, late hits have a small floor so trash is never zero-threat. 0.13a: long-haul foundations (freeze fix, orb/chest caps, trash scale after 5:00, gold rounding). 0.12c: unique unequip + item-chest banner; 0.12b: after a dragon kill, death is resolved before a level-up or bag sheet so the run can actually end and a new run can start. 0.12a: live DPS meter, hitsplats, goal text, minimap, clearer spell shapes. 0.11e: level-up cards that copied a generic stat were reworked; picker skips same-stat pairs and used one-shot cards. 0.11d: thrall HP scales with run time; 0.11c: Penance horn; 0.11b: synth SFX; 0.11a: new classes; 0.10a: items + 5-slot bag -->
+    <div class="small">A RuneScape-flavored horde survivor · Prototype 0.19d</div><!-- 0.13b: bag tooltips + pause-bag, food is passive gear, late hits have a small floor so trash is never zero-threat. 0.13a: long-haul foundations (freeze fix, orb/chest caps, trash scale after 5:00, gold rounding). 0.12c: unique unequip + item-chest banner; 0.12b: after a dragon kill, death is resolved before a level-up or bag sheet so the run can actually end and a new run can start. 0.12a: live DPS meter, hitsplats, goal text, minimap, clearer spell shapes. 0.11e: level-up cards that copied a generic stat were reworked; picker skips same-stat pairs and used one-shot cards. 0.11d: thrall HP scales with run time; 0.11c: Penance horn; 0.11b: synth SFX; 0.11a: new classes; 0.10a: items + 5-slot bag -->
     <p>Beyond the old frontier, the dead are stirring. Survive, gather XP, and extract at the shrine after the first dragon. Death keeps half your coins.</p>
     <p><b>Move</b> left side / WASD · <b>Combat</b> auto · <b>Dash</b> Space · <b>Special</b> on cooldown.</p>
     <!-- 0.9c: class dropdown (keeps Shop/Training/Mastery on-screen on small phones) -->
@@ -413,7 +416,7 @@ body.bagging #dpsMeter{pointer-events:none}
         <button type="button" class="classopt" role="option" data-s="firemaker" id="firemakerBtn">🔥 Firemaker<span class="unlock" id="firemakerLock" style="display:none">🔒 Locked — survive 8:00 or 2 dragons</span></button>
         <button type="button" class="classopt" role="option" data-s="necromancer" id="necromancerBtn">💀 Necromancer<span class="unlock" id="necromancerLock" style="display:none">🔒 Locked — Magic level 10</span></button>
         <button type="button" class="classopt" role="option" data-s="slayer" id="slayerBtn">🗡 Slayer<span class="unlock" id="slayerLock" style="display:none">🔒 Locked — 8 chests or any class level 12</span></button>
-        <button type="button" class="classopt" role="option" data-s="hunter" id="hunterBtn">🦅 Hunter<span class="unlock" id="hunterLock" style="display:none">🔒 Locked — survive 5:00 (or 4:00 with 3 chests)</span></button>
+        <button type="button" class="classopt" role="option" data-s="hunter" id="hunterBtn">🦅 Hunter<span class="unlock" id="hunterLock" style="display:none">🔒 Locked — survive 5:00 (or 6:00 with 3 chests)</span></button>
         <button type="button" class="classopt" role="option" data-s="runecrafter" id="runecrafterBtn">◈ Runecrafter<span class="unlock" id="runecrafterLock" style="display:none">🔒 Locked — Magic &amp; Ranged 8, or spend 500 coins</span></button>
       </div>
     </div>
@@ -2596,7 +2599,7 @@ function unlockHint(k) {
     firemaker: '🔒 Locked — survive 8:00 or 2 dragons',
     necromancer: '🔒 Locked — Magic level 10',
     slayer: '🔒 Locked — 8 chests or any class level 12',
-    hunter: '🔒 Locked — survive 5:00 (or 4:00 with 3 chests)',
+    hunter: '🔒 Locked — survive 5:00 (or 6:00 with 3 chests)',
     runecrafter: '🔒 Locked — Magic & Ranged 8, or spend 500 coins'
   })[k] || '';
 }
@@ -2609,7 +2612,7 @@ function unlockToast(k) {
     firemaker: 'Survive 8:00 in a run, or slay 2 dragons, to unlock Firemaker',
     necromancer: 'Reach Magic level 10 to unlock Necromancer',
     slayer: 'Open 8 timed chests, or reach level 12 with any class, to unlock Slayer',
-    hunter: 'Survive 5:00, or finish a run of 4:00 with 3 chests, to unlock Hunter',
+    hunter: 'Survive 5:00, or finish a run of 6:00 with 3 chests, to unlock Hunter',
     runecrafter: 'Reach Magic and Ranged level 8, or spend 500 coins in the shop, to unlock Runecrafter'
   })[k] || ('Unlock ' + k);
 }
@@ -2661,6 +2664,7 @@ function cancelLevelUi() {
     levelSafetyTap = null;
   }
   leveling = false;
+  chestPicking = false; // 0.19d
 }
 function showFrontierMenu() {
   cancelLevelUi();
@@ -2785,7 +2789,7 @@ function start(k) {
   shake = 0; streak = 0; streakTimer = 0;
   playing = true; paused = false; leveling = false;
   // 0.5: fresh chests and buffs every run
-  chests = []; chestsOpened = 0; nextChestAt = 60; phoenix = false; bannerTimer = 0;
+  chests = []; chestsOpened = 0; nextChestAt = CHEST19D ? ch19Reset() : 60; phoenix = false; bannerTimer = 0; // 0.19d: first timed chest at 2:00
   bag = []; groundItems = []; bagging = false; bagQueue = []; bagPending = []; bagTipIdx = -1;
   player.lifeUsed = false; player.chewLock = 0; player.maulCd = 0;
   player.potAtk = 0; player.potPray = 0; player.potBrew = 0; player.potStam = 0; player.brewOver = 0;
@@ -5490,7 +5494,7 @@ function enforceChestCap() {
   const capN = () => chests.filter(c => !c.ms).length; // 0.18b: milestone caches don't take a chest slot and are never auto-opened
   if (capN() <= CHEST_CAP) return;
   while (capN() > CHEST_CAP) {
-    const i = chests.findIndex(c => !c.royal && !c.ms && !c.got);
+    const i = chests.findIndex(c => !c.royal && !c.ms && !c.got && !(CHEST19D && c.timed)); // 0.19d: timed chests are never auto-opened
     if (i < 0) break;
     const c = chests[i];
     c.got = true;
@@ -5517,6 +5521,166 @@ function spawnMinuteChest() {
   const a = rngNext('loot') * Math.PI * 2;
   return dropChest(player.x + Math.cos(a) * 220, player.y + Math.sin(a) * 220);
 }
+
+/* ========== 0.19d: TIMED PICK-1-OF-3 CHESTS (pitch-0.19d-timed-chests.md; Hatch t176s1313) ========== */
+// Data-driven: CH19 holds every number. CHEST19D = false -> no hook runs (plays exactly like 0.19b4).
+const CHEST19D = true;
+const CH19 = { first: 120, every: 150, jit: 20, dMin: 480, dMax: 680, dLo: 450, dHi: 760, sep: 90, tries: 24, maxWait: 3, epicFrom: 300,
+  odds: { common: 0.85, rare: 0.125, epic: 0.025 }, royalEpic: 0.20, force: '',
+  w2: [['item', 0.30], ['spike', 0.40], ['treasure', 0.30]],
+  w3: [['card', 0.22], ['treasure', 0.25], ['spike', 0.25], ['phoenix', 0.12]],
+  itemScore: { common: 0, uncommon: 1, rare: 2, unique: 3 } };
+var chestPicking = false;
+const CH19_ST = { spawned: 0, crumbled: 0, opened: 0, royalOpened: 0, picks: {}, cards: 0, fails: 0, sheets: 0, log: [], spawns: [] };
+function ch19Reset() { CH19_ST.spawned = 0; CH19_ST.crumbled = 0; CH19_ST.opened = 0; CH19_ST.royalOpened = 0; CH19_ST.picks = {}; CH19_ST.cards = 0; CH19_ST.sheets = 0; CH19_ST.log = []; CH19_ST.spawns = []; chestPicking = false; return CH19.first; }
+function ch19Next() { return CH19.every + (rngNext('loot') * 2 - 1) * CH19.jit; }
+function ch19DistWord(d) { return d < 600 ? 'near' : d < 1000 ? 'far' : 'very far'; }
+function ch19Off(x, y) { const dx = Math.abs(x - player.x), dy = Math.abs(y - player.y); return dx > W / 2 + 26 || dy > H / 2 + 26; } // off-screen with the chest footprint (camera is centred on the player)
+function ch19Clear(x, y) {
+  for (const c of chests) if (!c.got && Math.hypot(c.x - x, c.y - y) < CH19.sep) return false;
+  if (extractShrine && Math.hypot(extractShrine.x - x, extractShrine.y - y) < CH19.sep + EXTRACT_SHRINE_R) return false;
+  if (boss && Math.hypot(boss.x - x, boss.y - y) < CH19.sep + (boss.r || 40)) return false;
+  return true;
+}
+function ch19Walk(x, y, maxR) { // nudge outward in 20 px rings (same idea as dropChest) until the chest footprint is walkable
+  if (!hitsSolid(x, y, 26)) return { x, y };
+  for (let r = 20; r <= maxR; r += 20) for (let a = 0; a < Math.PI * 2; a += 0.25) { const nx = x + Math.cos(a) * r, ny = y + Math.sin(a) * r; if (!hitsSolid(nx, ny, 26)) return { x: nx, y: ny }; }
+  return null;
+}
+function spawnTimedChest19d() {
+  let spot = null, fb = null;
+  for (let i = 0; i < CH19.tries && !spot; i++) {
+    const a = rngNext('loot') * Math.PI * 2, r = CH19.dMin + rngNext('loot') * (CH19.dMax - CH19.dMin);
+    const q = ch19Walk(player.x + Math.cos(a) * r, player.y + Math.sin(a) * r, 160); if (!q) continue;
+    const d = Math.hypot(q.x - player.x, q.y - player.y);
+    if (d >= CH19.dLo && d <= CH19.dHi && ch19Off(q.x, q.y) && ch19Clear(q.x, q.y)) spot = q; else if (!fb && d >= CH19.dLo && ch19Off(q.x, q.y)) fb = q;
+  }
+  if (!spot) spot = fb;
+  if (!spot) { const a = rngNext('loot') * Math.PI * 2; for (let r = CH19.dMin; r <= 1600 && !spot; r += 40) { const q = ch19Walk(player.x + Math.cos(a) * r, player.y + Math.sin(a) * r, 0); if (q && ch19Off(q.x, q.y)) spot = q; } }
+  if (!spot) return false;
+  const d = Math.hypot(spot.x - player.x, spot.y - player.y);
+  const c = { x: spot.x, y: spot.y, t: Math.random() * 6, royal: false, rolls: 1, timed: true, born: elapsed, n: ++CH19_ST.spawned };
+  chests.push(c); CH19_ST.spawns.push({ t: Math.round(elapsed), d: Math.round(d) });
+  let crumbled = 0, w = chests.filter(q => q.timed && !q.got);
+  while (w.length > CH19.maxWait) { // a 4th waiting chest crumbles the oldest, with no reward
+    const old = w[0]; old.got = true; old.crumbled = true; chests.splice(chests.indexOf(old), 1); CH19_ST.crumbled++; crumbled++;
+    for (let i = 0; i < 14; i++) { const an = Math.random() * 6.283, v = frand(30, 90); particles.push({ x: old.x, y: old.y, vx: Math.cos(an) * v, vy: Math.sin(an) * v, life: 0.6, color: '#8a6a3a', size: 4 }); }
+    w = chests.filter(q => q.timed && !q.got);
+  }
+  banner('🎁 A chest appeared!', 'Follow the gold arrow · ' + ch19DistWord(d) + (crumbled ? ' · 🧰 an old chest crumbled' : ''), 2);
+  return true;
+}
+function ch19Arrow(c, sx, sy) { // 1.25x gold arrow inside the mini-boss safe box + distance word
+  if (sx > 0 && sx < W && sy > 0 && sy < H) return;
+  const ang = Math.atan2(sy - H / 2, sx - W / 2), co = Math.cos(ang), si = Math.sin(ang), R = miniArrowRect();
+  const kx = co > 0 ? (R.r - W / 2) / co : co < 0 ? (R.l - W / 2) / co : 1e9, ky = si > 0 ? (R.b - H / 2) / si : si < 0 ? (R.t - H / 2) / si : 1e9;
+  const k = Math.max(20, Math.min(kx, ky)), ax = W / 2 + co * k, ay = H / 2 + si * k;
+  ctx.save(); ctx.translate(ax, ay); ctx.rotate(ang); ctx.scale(1.25, 1.25);
+  ctx.globalAlpha = 0.8 + 0.2 * Math.sin(c.t * 5); ctx.fillStyle = '#ffd24a'; ctx.strokeStyle = '#5e3818'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(-8, -9); ctx.lineTo(-8, 9); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+  const word = ch19DistWord(Math.hypot(c.x - player.x, c.y - player.y)), lx = ax - co * 34, ly = ay - si * 30;
+  ctx.save(); ctx.font = 'bold 12px system-ui,Segoe UI,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.lineWidth = 3; ctx.strokeStyle = '#2a1a08'; ctx.fillStyle = '#ffe9a0'; ctx.strokeText('🎁 ' + word, lx, ly); ctx.fillText('🎁 ' + word, lx, ly); ctx.restore();
+}
+function ch19Tier(royal) {
+  if (CH19.force) return CH19.force;
+  const r = rngNext('loot');
+  if (royal) return r < CH19.royalEpic ? 'epic' : 'rare';
+  let k = r < CH19.odds.epic ? 'epic' : r < CH19.odds.epic + CH19.odds.rare ? 'rare' : 'common';
+  if (k === 'epic' && elapsed < CH19.epicFrom) k = 'rare'; // no Epic chest before 5:00
+  return k;
+}
+function ch19Pickw(list) { let tot = 0; for (const [, w] of list) tot += w; let r = rngNext('loot') * tot; for (const [k, w] of list) { if ((r -= w) < 0) return k; } return list[list.length - 1][0]; }
+const CH19_ITAG = { common: 'COMMON', uncommon: 'UNCOMMON', rare: '◆ RARE', unique: '◆◆ UNIQUE' }, CH19_ICLS = { rare: 'r', unique: 'e' };
+function ch19ItemTier(tier, royal) {
+  if (royal) return rngNext('loot') < (tier === 'epic' ? 0.5 : 0.25) ? 'unique' : 'rare';
+  if (tier === 'epic') return rngNext('loot') < 0.20 ? 'unique' : 'rare';
+  let t = rollItemTier(false); if (tier === 'rare' && t === 'common') t = 'uncommon'; return t;
+}
+function ch19ItemOpt(tier, royal, avoid) {
+  let it = null, t = 'common';
+  for (let n = 0; n < 6; n++) { t = ch19ItemTier(tier, royal); const pool = ITEM_POOL[t]; if (!pool || !pool.length) continue; const id = pool[Math.floor(rngNext('loot') * pool.length)]; it = itemClone(id, 1); if (avoid.indexOf(it.id) < 0) break; }
+  if (!it) return null;
+  const d = itemDef(it.id) || {};
+  return { kind: 'item', id: it.id, itier: t, tag: CH19_ITAG[t] || t.toUpperCase(), tk: CH19_ICLS[t] || '', name: (d.icon || '🎒') + ' ' + (d.n || it.id), text: d.d || '', apply: () => it,
+    rec: { kind: 'item', id: it.id, tier: t, origin: royal ? 'royalChest' : 'timedChest' } };
+}
+function ch19SpikeOpt(royal) {
+  const keys = Object.keys(BUFFS), a = keys[Math.floor(rngNext('loot') * keys.length)];
+  if (!royal) return { kind: 'spike', id: a, tag: 'SPIKE · 30s', tk: '', name: BUFFS[a].icon + ' ' + BUFFS[a].n, text: BUFFS[a].d, apply: () => { giveSpike(a); return null; }, rec: { kind: 'spike', id: a } };
+  const rest = keys.filter(k => k !== a), b = rest[Math.floor(rngNext('loot') * rest.length)];
+  return { kind: 'spike', id: a + '+' + b, tag: 'ROYAL SPIKE · 30s', tk: 'r', name: BUFFS[a].icon + BUFFS[b].icon + ' ' + BUFFS[a].n + ' + ' + BUFFS[b].n, text: 'Both power spikes at once for 30s.',
+    apply: () => { giveSpike(a); giveSpike(b); return null; }, rec: { kind: 'spike', id: a + '+' + b } };
+}
+function ch19TreasureOpt() {
+  const coins = Math.round((25 + elapsed / 4) * coinMul()), xp = Math.round(player.next * 0.5);
+  return { kind: 'treasure', tag: 'TREASURE', tk: '', name: '💰 Treasure', text: '+' + coins + ' coins and +' + xp + ' XP (half a level).',
+    apply: () => { addRunGold(coins); player.xp += xp; return null; }, rec: { kind: 'treasure', coins, xp } };
+}
+function ch19PhoenixOpt() { return { kind: 'phoenix', tag: 'PHOENIX', tk: 'e', name: '🔥 Phoenix necklace', text: 'The next time you would die this run, you rise again.', apply: () => { phoenix = true; return null; }, rec: { kind: 'phoenix' } }; }
+function ch19CardOpt(tier) {
+  const pool = freeUpgradePool().filter(u => !u[3] && TIER_CARDS[u[0]] && !cardCapped(u));
+  if (!pool.length) return null;
+  const u = pool[Math.floor(rngNext('loot') * pool.length)], c = tierCard(u, tier);
+  return { kind: 'card', id: u[0], tag: TIERS[tier].label, tk: TIERS[tier].key, name: '⭐ ' + u[0], text: c.tierText, apply: () => { c[2](player); CH19_ST.cards++; return null; }, rec: { kind: 'card', id: u[0], tier } };
+}
+function ch19Opts(tier) { // timed chest: item + (2nd item | spike | treasure) + (card | treasure | spike | phoenix), kinds never repeat
+  const o = [ch19ItemOpt(tier, false, [])];
+  const k2 = ch19Pickw(CH19.w2);
+  o.push(k2 === 'item' ? ch19ItemOpt(tier, false, [o[0].id]) : k2 === 'spike' ? ch19SpikeOpt(false) : ch19TreasureOpt());
+  const used = o.map(q => q && q.kind), card = ch19CardOpt(tier);
+  const w3 = CH19.w3.filter(([k]) => used.indexOf(k) < 0 && (k !== 'card' || card) && (k !== 'phoenix' || (!phoenix && elapsed >= 300)));
+  const k3 = w3.length ? ch19Pickw(w3) : 'treasure';
+  o.push(k3 === 'card' ? card : k3 === 'spike' ? ch19SpikeOpt(false) : k3 === 'phoenix' ? ch19PhoenixOpt() : ch19TreasureOpt());
+  return o.filter(Boolean);
+}
+function ch19RoyalOpts(tier) { // royal: rare+ item, free stat card at the royal tier (or a 2nd rare+ item), royal double spike
+  const it = ch19ItemOpt(tier, true, []);
+  return [it, ch19CardOpt(tier) || ch19ItemOpt(tier, true, [it.id]), ch19SpikeOpt(true)].filter(Boolean);
+}
+function openChestPick19d(c) {
+  let opts, tier;
+  try { tier = ch19Tier(!!c.royal); opts = c.royal ? ch19RoyalOpts(tier) : ch19Opts(tier); if (!opts.length || !opts.some(q => q.kind === 'item')) throw new Error('chest19d: bad options'); }
+  catch (e) { CH19_ST.fails++; noteErr('other', e, 'chest19d'); c.rolls = 1; openChest(c); return; } // fail-safe: the old automatic reward
+  CH19_ST.sheets++;
+  chestPicking = true; leveling = true; playing = false; paused = false; hideToast();
+  for (let i = 0; i < 26; i++) { const a = Math.random() * Math.PI * 2, v = frand(60, 190); particles.push({ x: c.x, y: c.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.5 + Math.random() * 0.4, color: Math.random() < 0.7 ? '#ffd24a' : '#fff3b0', size: 4 }); }
+  let done = false;
+  const choose = idx => {
+    if (done) return; done = true;
+    cancelLevelUi();
+    const o = opts[idx] || opts[0]; let item = null;
+    try {
+      chestsOpened++; save.chestsTotal = (save.chestsTotal || 0) + 1; CH19_ST.opened++; if (c.royal) CH19_ST.royalOpened++;
+      CH19_ST.picks[o.kind] = (CH19_ST.picks[o.kind] || 0) + 1;
+      CH19_ST.log.push({ t: Math.round(elapsed), royal: !!c.royal, chestTier: tier, kinds: opts.map(q => q.kind), pick: Object.assign({ origin: c.royal ? 'royalChest' : 'timedChest', chestTier: tier }, o.rec) });
+      item = o.apply();
+      applyStyle(player.style);
+      if (o.kind !== 'item') banner((c.royal ? '👑 ' : '🎁 ') + o.name, o.text, 2.4);
+    } catch (err) { noteErr('other', err, 'chest19d pick'); }
+    $('overlay').style.display = 'none';
+    leveling = false; chestPicking = false;
+    if (player.hp <= 0) { endRun(); return; }
+    playing = true; startLoop();
+    if (item) { const d0 = itemDef(item.id) || {}; banner((c.royal ? '👑 ' : '🎁 ') + (d0.icon || '') + ' ' + (d0.n || ''), d0.d || '', 2.4); offerItem(item); }
+  };
+  try {
+    const TL = { common: 'COMMON', rare: '◆ RARE', epic: '◆◆ EPIC' };
+    $('panel').innerHTML = '<h2 class="ch19title ct-' + (c.royal ? 'royal' : tier) + '">' + (c.royal ? '👑 Royal chest' : '🎁 Chest') + ' · ' + TL[tier] + '</h2><p>' + (c.royal ? 'The dragon\'s hoard. Choose one.' : 'Choose one. The other two crumble.') + '</p>' +
+      opts.map((o, i) => '<button class="choice chestpick' + (o.tk ? ' tier-' + o.tk : '') + '" type="button" data-i="' + i + '" data-kind="' + o.kind + '" data-ctier="' + tier + '"' + (o.itier ? ' data-itier="' + o.itier + '"' : '') + (c.royal ? ' data-royal="1"' : '') + '><span class="tiertag">' + o.tag + '</span><strong>' + o.name + '</strong><span class="small">' + o.text + '</span></button>').join('');
+    $('overlay').style.display = 'flex';
+    $('panel').querySelectorAll('button[data-i]').forEach(btn => { btn.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); choose(+btn.dataset.i); }; });
+  } catch (err) { CH19_ST.fails++; choose(0); return; }
+  const menuVisible = () => { const ov = $('overlay'); return ov.style.display !== 'none' && ov.offsetWidth > 0 && ov.offsetHeight > 0 && $('panel').offsetHeight > 0; };
+  function safetyTap(ev) { if (!menuVisible()) { ev.preventDefault(); choose(0); } }
+  levelSafetyTap = safetyTap;
+  document.addEventListener('pointerdown', safetyTap, true);
+  levelSafetyTimer = setTimeout(() => { if (!menuVisible()) choose(0); }, 600);
+  resetJoystick();
+  try { sfx('chest'); } catch (e) {}
+}
+function ch19Debug() { return { on: CHEST19D, cfg: JSON.parse(JSON.stringify(CH19)), st: JSON.parse(JSON.stringify(CH19_ST)), nextChestAt, waiting: chests.filter(c => c.timed && !c.got).length, chestPicking }; }
+
 
 
 /* ========== 0.18b: RUN MILESTONES ("go deeper or bank it") ========== */
@@ -9253,7 +9417,7 @@ function endRun(reason, extra) {
     save.best = Math.max(save.best, Math.floor(elapsed));
     const afkCls = player && player.style, afkSecs = Math.floor(afkRunBest + 1e-6); let afkNew = false; // 0.18c AFK record
     if (afkCls && afkSecs > 0) { if (!save.afkBest || typeof save.afkBest !== 'object') save.afkBest = {}; const pb = save.afkBest[afkCls]; if (!pb || afkSecs > pb.secs) { save.afkBest[afkCls] = { secs: afkSecs, at: Math.floor(afkRunAt) }; afkNew = true; } }
-    if (elapsed >= 240 && chestsOpened >= 3) save.hunterQuest = true;
+    if (elapsed >= (CHEST19D ? 360 : 240) && chestsOpened >= 3) save.hunterQuest = true; // 0.19d: 6:00 with 3 chests
     const kept = extra.kept || null;
     const keptName = kept && itemDef(kept.id) ? (itemDef(kept.id).icon + ' ' + itemDef(kept.id).n) : '';
     persist();
@@ -9494,6 +9658,10 @@ function update(dt) {
   // 0.11c: timed chests still drop on the minute during a Penance swarm and stay collectible.
   // Royal chests (from the dragon) are unchanged; the dragon itself is deferred until the swarm ends.
   while (elapsed >= nextChestAt) {
+    if (CHEST19D) { // 0.19d: every 150 s +-20 s, far away, max 3 waiting
+      try { spawnTimedChest19d(); } catch (e) { CH19_ST.fails++; noteErr('other', e, 'chest19d spawn'); if (spawnMinuteChest()) chests[chests.length - 1].rolls = 1; }
+      nextChestAt += ch19Next(); continue;
+    }
     spawnMinuteChest();
     nextChestAt += 60;
   }
@@ -9697,7 +9865,10 @@ function update(dt) {
       c.x += (player.x - c.x) / od * 150 * dt;
       c.y += (player.y - c.y) / od * 150 * dt;
     }
-    if (d < player.r + 16) { c.got = true; openChest(c); }
+    if (d < player.r + 16) {
+      if (CHEST19D && (c.timed || c.royal)) { if (!leveling && !bagging && !chestPicking && playing) { c.got = true; openChestPick19d(c); } } // 0.19d
+      else { c.got = true; openChest(c); }
+    }
   }
   chests = chests.filter(c => !c.got);
   enforceChestCap();
@@ -10234,7 +10405,7 @@ function draw() {
 
   // 0.5: gold arrows at the screen edge pointing toward any chest you can't see
   // 0.6: (now shared edgeArrow helper) + a bigger red arrow for the boss
-  for (const c of chests) edgeArrow(c.x + ox, c.y + oy, '#ffd24a', '#5e3818', 0.75 + 0.25 * Math.sin(c.t * 5), 1);
+  for (const c of chests) { if (CHEST19D && c.timed) { try { ch19Arrow(c, c.x + ox, c.y + oy); } catch (e) {} continue; } edgeArrow(c.x + ox, c.y + oy, '#ffd24a', '#5e3818', 0.75 + 0.25 * Math.sin(c.t * 5), 1); } // 0.19d
   if (extractShrine) edgeArrow(extractShrine.x + ox, extractShrine.y + oy, '#ffe27a', '#3a2a08', 0.85 + 0.15 * Math.sin((extractShrine.t || 0) * 5), 1.25);
   for (const g of groundItems) edgeArrow(g.x + ox, g.y + oy, '#c8e8a0', '#3a5a30', 0.7 + 0.2 * Math.sin((g.t || 0) * 5), 0.85);
   for (const mag of magnets) edgeArrow(mag.x + ox, mag.y + oy, '#7ae0ff', '#2a6a80', 0.8 + 0.2 * Math.sin((mag.t || 0) * 6), 1.15);
@@ -10898,7 +11069,8 @@ if (DEBUG) {
     caps: () => ({ bitAt: capsBitAt, hits: Object.assign({}, capsHits), crit: player ? critNow() : 0, critMul: player ? critMulNow() : 0, cardN: player ? Object.assign({}, player.cardN || {}) : {}, hpCardAdd: player ? player.hpCardAdd || 0 : 0, hpBase: player ? player.hpBase : 0 }),
     fortitude: (cls) => ({ F: cls ? fortitudeFor(cls) : fortF, e: cls ? Math.pow(fortitudeFor(cls) / 100, 2) : fortE, parts: fortParts(cls || (player && player.style) || lastClass || 'melee') }),
     setFortitude: v => { fortOverride = (v == null || v === '') ? null : +v; return fortOverride; }, // applies from the next run (debug only)
-    tiers: () => tierDebug(), tierOdds: t => tierOdds(t), tierOddsAt: L => tierOddsAt(L), luckStep: n => luckStep(n) // 0.19b4
+    tiers: () => tierDebug(), tierOdds: t => tierOdds(t), tierOddsAt: L => tierOddsAt(L), luckStep: n => luckStep(n), // 0.19b4
+    ch19: () => ch19Debug() // 0.19d
   };
   if (DEBUG_DPS) setTimeout(() => { try { labOpen(); } catch (e) {} }, 50);
 }

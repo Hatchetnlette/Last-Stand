@@ -29,6 +29,7 @@ Test link: 0.19a2 (discarded items deleted instantly)
 0.19b2 on test: 3-branch mastery trees (Signature / Abilities / Footwork, pick-one-of-two tiers, 20/45/90 renown, skill gates 3/10/20) + health-per-kill upgrades now give regen.
 0.19b3 on test: Common/Rare/Epic tiers on the 9 generic stat cards + uncapped, instant Luck run passive (each pick adds more: 5, 6, 7 ...; Luck card has its own tier; slowing returns).
 0.19b4 on test: stingier, punchier card tiers (85/12.5/2.5 Common/Rare/Epic, x0.80/x1.40/x2.40), Luck affects level-up cards only, no Epics in the first 2 level-ups.
+0.19d on test (`test/index.html`): timed pick-1-of-3 chests (first at 2:00 then every 150±20s, off-screen spawn with arrow, max 3 waiting with oldest crumbling), royal/dragon chests also pick 1 of 3, Hunter unlock moved to 6:00.
 Last checked: 2026-11-06 14:08 America/Chicago
 
 Play it at https://hatchetnlette.github.io/Last-Stand/
