@@ -31,6 +31,7 @@ Test link: 0.19a2 (discarded items deleted instantly)
 0.19b4 on test: stingier, punchier card tiers (85/12.5/2.5 Common/Rare/Epic, x0.80/x1.40/x2.40), Luck affects level-up cards only, no Epics in the first 2 level-ups.
 0.19d on test (`test/index.html`): timed pick-1-of-3 chests (first at 2:00 then every 150±20s, off-screen spawn with arrow, max 3 waiting with oldest crumbling), royal/dragon chests also pick 1 of 3, Hunter unlock moved to 6:00.
 0.19d2 on test (`test/index.html`): timed 30s buffs removed from timed and royal chests; buffs now spawn on the map halfway between chests, skipping every other gap, starting after Chest #1 around 3:15, max 2 waiting, violet disc with icon and smaller violet off-screen pointer.
+0.19e on test (`test/index.html`): RuneScape-inspired in-run events — Fallen Star, Wilderness Obelisk, no-wipe Penance Horn Option A — plus Start-menu Timed chests On/Off toggle.
 Last checked: 2026-11-06 14:08 America/Chicago
 
 Play it at https://hatchetnlette.github.io/Last-Stand/

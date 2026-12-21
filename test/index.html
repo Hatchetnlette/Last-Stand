@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0c1410">
-<title>Last Stand — Prototype 0.19d2</title>
+<title>Last Stand — Prototype 0.19e</title>
 <style>
 :root{
   --bg:#0c1410;--panel:#1a2a20;--gold:#e8c56a;--ink:#f3efe0;--muted:#a8b5a0;
@@ -300,6 +300,11 @@ body.extracting #bagHud,body.extracting #bagTip{pointer-events:none}
 .sfxrow #sfxVol{flex:1;width:auto;margin:0;accent-color:#e8c56a;height:28px}
 .panel.menu-tight .sfxrow{margin-top:6px}
 .panel.menu-tight .sfxrow #sfxToggle{min-height:36px;padding:6px 8px;font-size:12px}
+.ev19e-row{margin-top:6px}
+.ev19e-row button{width:100%;margin-top:0;min-height:38px;padding:7px 10px;font-size:13px;background:#263038;border:1px solid #4a6070;color:#e6f0f5}
+.ev19e-row button.off{background:#2d2224;border-color:#7a464e;color:#f0c4c8}
+.panel.menu-tight .ev19e-row button{min-height:36px;padding:6px 8px;font-size:12px}
+.ch19title.ct-star{color:#ffe066}.ch19title.ct-obelisk{color:#ff6b86}.ch19title.ct-horn{color:#f0b868}
 
 /* 0.12a: run HUD — goal, DPS meter, minimap. Hint hides during a run. */
 body.playing #hint{display:none}
@@ -396,7 +401,7 @@ body.bagging #dpsMeter{pointer-events:none}
 <div id="overlay">
   <div class="panel menu-tight" id="panel">
     <h1>LAST STAND</h1>
-    <div class="small">A RuneScape-flavored horde survivor · Prototype 0.19d2</div><!-- 0.13b: bag tooltips + pause-bag, food is passive gear, late hits have a small floor so trash is never zero-threat. 0.13a: long-haul foundations (freeze fix, orb/chest caps, trash scale after 5:00, gold rounding). 0.12c: unique unequip + item-chest banner; 0.12b: after a dragon kill, death is resolved before a level-up or bag sheet so the run can actually end and a new run can start. 0.12a: live DPS meter, hitsplats, goal text, minimap, clearer spell shapes. 0.11e: level-up cards that copied a generic stat were reworked; picker skips same-stat pairs and used one-shot cards. 0.11d: thrall HP scales with run time; 0.11c: Penance horn; 0.11b: synth SFX; 0.11a: new classes; 0.10a: items + 5-slot bag -->
+    <div class="small">A RuneScape-flavored horde survivor · Prototype 0.19e</div><!-- 0.13b: bag tooltips + pause-bag, food is passive gear, late hits have a small floor so trash is never zero-threat. 0.13a: long-haul foundations (freeze fix, orb/chest caps, trash scale after 5:00, gold rounding). 0.12c: unique unequip + item-chest banner; 0.12b: after a dragon kill, death is resolved before a level-up or bag sheet so the run can actually end and a new run can start. 0.12a: live DPS meter, hitsplats, goal text, minimap, clearer spell shapes. 0.11e: level-up cards that copied a generic stat were reworked; picker skips same-stat pairs and used one-shot cards. 0.11d: thrall HP scales with run time; 0.11c: Penance horn; 0.11b: synth SFX; 0.11a: new classes; 0.10a: items + 5-slot bag -->
     <p>Beyond the old frontier, the dead are stirring. Survive, gather XP, and extract at the shrine after the first dragon. Death keeps half your coins.</p>
     <p><b>Move</b> left side / WASD · <b>Combat</b> auto · <b>Dash</b> Space · <b>Special</b> on cooldown.</p>
     <!-- 0.9c: class dropdown (keeps Shop/Training/Mastery on-screen on small phones) -->
@@ -434,6 +439,9 @@ body.bagging #dpsMeter{pointer-events:none}
       <button type="button" id="sfxToggle" aria-pressed="true">🔊 Sound on</button>
       <input type="range" id="sfxVol" min="0" max="100" value="35" step="1" aria-label="Sound volume">
     </div>
+    <div class="ev19e-row" id="chestToggleRow" style="display:none">
+      <button type="button" id="timedChestsToggle" aria-pressed="true">🎁 Timed chests: On</button>
+    </div>
     <p class="small" id="saveinfo"></p>
     <div id="stashRow"></div>
   </div>
@@ -451,6 +459,7 @@ const LS_Q = (() => { try { return new URLSearchParams(location.search || ''); }
 const DEBUG = LS_Q.get('debug') === '1';
 const DEBUG_DPS = DEBUG && LS_Q.get('dps') === '1';
 // 0.18a save versioning (declared here because the save is loaded before the SAVE section runs)
+const EVENTS19E = true; // 0.19e top-level off-switch
 const SAVE_VERSION = 4; // first versioned save; 0.17b and older saves have no saveV and migrate losslessly
 const SAVE_CORRUPT_KEY = 'laststand_save_corrupt_backup';
 const SAVE_KEY = 'laststand_save_v4', SAVE_KEY_ALT = 'laststand_save_v4'; // 0.19a: fresh start on a new key (Hatch t134u: no carry-over); 0.18d/0.18c2 saves (v3) are left untouched
@@ -1123,6 +1132,7 @@ function renderDpsMeter(force) {
   el.innerHTML = h;
 }
 function nextGoal() {
+  if (EVENTS19E) { const g19 = ev19eGoalNow(); if (g19) return g19; }
   if (eventFight) return '📯 Penance swarm ' + fmt(Math.max(0, eventFight.t));
   if (eventInvite) return '📯 Penance horn ' + Math.ceil(eventInvite.life) + 's';
   if (boss) return '🐉 King Black Dragon · 👑 royal chest on kill';
@@ -1140,9 +1150,12 @@ function nextGoal() {
   const items = [];
   const dragonAt = bossWarned ? Math.max(bossNext, (bossWarnAt || 0) + (typeof BOSS_WARN === 'number' ? BOSS_WARN : 3)) : bossNext;
   if (!boss) items.push({ t: dragonAt, k: 'dragon' });
-  items.push({ t: nextChestAt, k: 'chest' });
+  if (ev19eTimedChestsOn()) items.push({ t: nextChestAt, k: 'chest' });
   items.push({ t: miniNextAt, k: 'mini' }); // 0.16a
-  if (!eventInvite && !eventFight && elapsed < bossNext - 30)
+  if (EVENTS19E) {
+    if (!ev19e.active && !eventInvite && !eventFight && elapsed < bossNext - EV19E.bossLead)
+      items.push({ t: Math.max(ev19e.nextAt, ev19e.bossDefeatAt + EV19E.bossAfter, elapsed), k: 'ev19e' });
+  } else if (!eventInvite && !eventFight && elapsed < bossNext - 30)
     items.push({ t: Math.max(nextEventAt, elapsed), k: 'penance' });
   items.sort((a, b) => a.t - b.t);
   // If the dragon is within 30s, it is the big threat even if a chest is slightly sooner.
@@ -1162,6 +1175,10 @@ function nextGoal() {
   if (pick.k === 'chest') {
     if (remain <= 20) return '🎁 Chest in ' + fmt(remain);
     return '🎁 Chest at ' + fmt(pick.t);
+  }
+  if (pick.k === 'ev19e') {
+    if (remain <= 0.2) return '✨ Event soon';
+    return '✨ Event at ' + fmt(pick.t);
   }
   if (remain <= 0.2) return '📯 Penance horn soon';
   return '📯 Penance horn at ' + fmt(pick.t);
@@ -1632,6 +1649,7 @@ function drawMinimap(force) {
     m.stroke();
     m.globalAlpha = 1;
   }
+  if (EVENTS19E) ev19eDrawMinimap(m, toX, toY, clampEdge, S); // 0.19e
   // penance horn
   if (eventInvite) {
     const p = clampEdge(toX(eventInvite.x), toY(eventInvite.y), 5);
@@ -2250,7 +2268,8 @@ function migrateSave(s) {
   s.chestsTotal = cnt(s.chestsTotal, 1e9);
   s.shopSpent = num(s.shopSpent);
   if (s.treeRefund !== undefined) s.treeRefund = num(s.treeRefund); // 0.18a
-  if (s.deepDelves !== undefined) s.deepDelves = cnt(s.deepDelves, 1e9); // 0.18b
+  if (s.deepDelves !== undefined) s.deepDelves = cnt(s.deepDelves, 1e9);
+  if (s.timedChests !== undefined) s.timedChests = !!s.timedChests; // 0.19e optional playtest toggle // 0.18b
   if (s.afkBest !== undefined) { // 0.18c: optional per-class AFK record { secs, at }
     const a = (s.afkBest && typeof s.afkBest === 'object' && !Array.isArray(s.afkBest)) ? s.afkBest : {}; s.afkBest = {};
     for (const k in TREES) if (a[k] && typeof a[k] === 'object' && num(a[k].secs) > 0) s.afkBest[k] = { secs: Math.floor(num(a[k].secs)), at: Math.floor(num(a[k].at)) };
@@ -2792,6 +2811,7 @@ function start(k) {
   // 0.5: fresh chests and buffs every run
   chests = []; chestsOpened = 0; nextChestAt = CHEST19D ? ch19Reset() : 60; phoenix = false; bannerTimer = 0; // 0.19d: first timed chest at 2:00
   bf19Reset(); // 0.19d2: map buffs + their schedule
+  ev19eReset(); // 0.19e: unified RuneScape-inspired events
   bag = []; groundItems = []; bagging = false; bagQueue = []; bagPending = []; bagTipIdx = -1;
   player.lifeUsed = false; player.chewLock = 0; player.maulCd = 0;
   player.potAtk = 0; player.potPray = 0; player.potBrew = 0; player.potStam = 0; player.brewOver = 0;
@@ -2812,7 +2832,7 @@ function start(k) {
   decoys = []; firePools = []; woodLogs = []; fires = []; thralls = []; traps = []; // 0.8b / 0.11a
   eventInvite = null; eventFight = null; renownEvent = 0; penanceBuff = 0; penanceDmg = 1;
   waveResumeIn = 0; wavePoofs = [];
-  nextEventAt = 75 + rngNext('event') * 15; // 0.9a: first horn ~75–90s
+  nextEventAt = EVENTS19E ? EV19E.firstAt : (75 + rngNext('event') * 15); // 0.19e unified / 0.9a legacy
   bossNext = BOSS_EVERY; bossWarned = false; bossWarnAt = 0;
   showBossBar(false);
   runId++; // 0.4: new run id (old Barrage timers will see a mismatch and do nothing)
@@ -3221,6 +3241,7 @@ function refreshClassPicker() { // 0.9c / 0.11a: sync dropdown label, blurb, Sta
 }
 function bind() {
   bindSfxControls();
+  if (typeof ev19eBindToggle === "function") ev19eBindToggle();
   $('shopbtn').textContent = '🛒 General store · ' + toGold(save.gold) + ' coins';
   $('trainbtn').textContent = '📜 Training · ' + pts() + ' points';
   $('shopbtn').onclick = () => store('shop');
@@ -3509,6 +3530,7 @@ function endPenanceFight(flee) {
 }
 function updateEvents(dt) {
   if (!playing || paused) return;
+  if (EVENTS19E) { ev19eUpdate(dt); return; }
   // invite
   if (eventInvite) {
     eventInvite.life -= dt;
@@ -5772,6 +5794,841 @@ function bf19RoyalOpts(tier) { // Rare+ item, tiered stat card, 2nd distinct Rar
 }
 function buff19d2Debug() { return { on: BUFF19D2, cfg: JSON.parse(JSON.stringify(BF19)), st: JSON.parse(JSON.stringify(BF19_ST)), nextBuffAt, nextChestAt, waiting: mapBuffs.map(b => ({ id: b.id, x: Math.round(b.x), y: Math.round(b.y), d: Math.round(Math.hypot(b.x - player.x, b.y - player.y)), n: b.n })), spikes: JSON.parse(JSON.stringify(buffs)) }; }
 
+/* ========== 0.19e: UNIFIED RUNESCAPE-INSPIRED IN-RUN EVENTS + TIMED CHESTS TOGGLE ========== */
+// Data-driven: EV19E holds every number. EVENTS19E = false -> no hook runs (plays identically to 0.19d2).
+const EV19E = {
+  firstAt: 150,          // 2:30
+  gapBase: 180,          // 3:00
+  gapJitter: 15,         // +-15s (165..195s)
+  bossLead: 30,          // never spawn within 30s of Dragon
+  bossAfter: 20,         // defer until 20s after Dragon dies
+  dMin: 420, dMax: 600,  // spawn 420-600 px from player
+  dLo: 360, dHi: 680,    // fallback distance bounds after walkable nudge
+  sep: 70, tries: 28,
+  types: ['star', 'obelisk', 'horn'],
+  star: {
+    r: 130, despawn: 75, chargeNeed: 10, decayRate: 0.25,
+    trickleEvery: 1.5, trickleCap: 10, pullDist: 420, pullMul: 1.22,
+    kbR: 230, kbPush: 165
+  },
+  obelisk: {
+    despawn: 45, relicOff: 55, relicR: 28, trigDist: 320,
+    waves: 4, ringsMin: 3, ringsMax: 5, ringR: 55,
+    teleT: 1.4, blastT: 0.35, waveGap: 2.35,
+    dmgFrac: 0.18, mobSplashMul: 0.65, graceT: 1.5,
+    kbR: 210, kbPush: 150
+  },
+  horn: {
+    despawn: 45, r: 28, fightT: 20
+  }
+};
+
+var ev19e = {
+  active: null,
+  nextAt: EV19E.firstAt,
+  lastType: null,
+  bag: [],
+  bossDefeatAt: -Infinity,
+  picking: false,
+  st: null
+};
+
+function ev19eFreshStats() {
+  return {
+    spawned: 0, completed: 0, expired: 0, deferredBoss: 0,
+    byType: { star: 0, obelisk: 0, horn: 0 },
+    doneByType: { star: 0, obelisk: 0, horn: 0 },
+    spawns: [],
+    starBonusSpawned: 0,
+    obeliskWaves: 0, obeliskHits: 0, obeliskMobHits: 0,
+    hornTriggered: 0, hornWiped: 0, hornSurvived: 0, hornCleared: 0,
+    sheets: 0, picks: {}, log: [], fails: 0
+  };
+}
+ev19e.st = ev19eFreshStats();
+
+function ev19eReset() {
+  ev19e.active = null;
+  ev19e.nextAt = EV19E.firstAt;
+  ev19e.lastType = null;
+  ev19e.bag = [];
+  ev19e.bossDefeatAt = -Infinity;
+  ev19e.picking = false;
+  ev19e.st = ev19eFreshStats();
+}
+
+function ev19eTimedChestsOn() {
+  return !EVENTS19E || !save || save.timedChests !== false;
+}
+
+function ev19eSetTimedChests(on) {
+  if (!save) return;
+  save.timedChests = !!on;
+  persist();
+  ev19eSyncToggleUi();
+}
+
+function ev19eSyncToggleUi() {
+  const row = $('chestToggleRow'), btn = $('timedChestsToggle');
+  if (!row || !btn) return;
+  if (!EVENTS19E) { row.style.display = 'none'; return; }
+  row.style.display = '';
+  const on = ev19eTimedChestsOn();
+  btn.textContent = '🎁 Timed chests: ' + (on ? 'On' : 'Off');
+  btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  btn.classList.toggle('off', !on);
+}
+
+function ev19eBindToggle() {
+  ev19eSyncToggleUi();
+  const btn = $('timedChestsToggle');
+  if (!btn || !EVENTS19E) return;
+  btn.onclick = (ev) => {
+    ev.preventDefault(); ev.stopPropagation();
+    ev19eSetTimedChests(!ev19eTimedChestsOn());
+    try { sfx('click'); } catch (e) {}
+  };
+}
+
+function ev19ePauseHtml() {
+  if (!EVENTS19E) return '';
+  const on = ev19eTimedChestsOn();
+  return '<div class="small" id="pauseChestMode" style="margin:6px 0 4px;opacity:.9">🎁 Timed chests: <b>' + (on ? 'On' : 'Off') + '</b> (change in start menu)</div>';
+}
+
+function ev19eScheduleNext() {
+  const gap = EV19E.gapBase + (rngNext('event') * 2 - 1) * EV19E.gapJitter;
+  ev19e.nextAt = Math.max(elapsed + gap, ev19e.bossDefeatAt + EV19E.bossAfter);
+  nextEventAt = ev19e.nextAt;
+  return ev19e.nextAt;
+}
+
+function ev19ePickType(force) {
+  if (force && EV19E.types.indexOf(force) >= 0) {
+    ev19e.lastType = force;
+    return force;
+  }
+  if (!ev19e.bag.length) {
+    const b = EV19E.types.slice();
+    for (let i = b.length - 1; i > 0; i--) {
+      const j = Math.floor(rngNext('event') * (i + 1));
+      const tmp = b[i]; b[i] = b[j]; b[j] = tmp;
+    }
+    if (ev19e.lastType && b[0] === ev19e.lastType) {
+      const swap = 1 + Math.floor(rngNext('event') * (b.length - 1));
+      const tmp = b[0]; b[0] = b[swap]; b[swap] = tmp;
+    }
+    ev19e.bag = b;
+  }
+  let pick = ev19e.bag.shift();
+  if (pick === ev19e.lastType) {
+    const pool = EV19E.types.filter(k => k !== ev19e.lastType);
+    pick = pool[Math.floor(rngNext('event') * pool.length)];
+  }
+  ev19e.lastType = pick;
+  return pick;
+}
+
+function ev19eClear(x, y) {
+  for (const c of chests) if (!c.got && Math.hypot(c.x - x, c.y - y) < EV19E.sep) return false;
+  if (typeof mapBuffs !== 'undefined') for (const b of mapBuffs) if (Math.hypot(b.x - x, b.y - y) < EV19E.sep) return false;
+  if (extractShrine && Math.hypot(extractShrine.x - x, extractShrine.y - y) < EV19E.sep + EXTRACT_SHRINE_R) return false;
+  if (boss && Math.hypot(boss.x - x, boss.y - y) < EV19E.sep + (boss.r || 40)) return false;
+  return true;
+}
+
+function ev19eSpot() {
+  let spot = null, fb = null;
+  for (let i = 0; i < EV19E.tries && !spot; i++) {
+    const a = rngNext('event') * Math.PI * 2;
+    const r = EV19E.dMin + rngNext('event') * (EV19E.dMax - EV19E.dMin);
+    const q = ch19Walk(player.x + Math.cos(a) * r, player.y + Math.sin(a) * r, 120);
+    if (!q) continue;
+    const d = Math.hypot(q.x - player.x, q.y - player.y);
+    if (d >= EV19E.dMin && d <= EV19E.dMax && ev19eClear(q.x, q.y)) spot = q;
+    else if (!fb && d >= EV19E.dLo && d <= EV19E.dHi && ev19eClear(q.x, q.y)) fb = q;
+  }
+  if (!spot) spot = fb;
+  if (!spot) {
+    const a = rngNext('event') * Math.PI * 2;
+    for (let r = EV19E.dMin; r <= 1200 && !spot; r += 30) {
+      const q = ch19Walk(player.x + Math.cos(a) * r, player.y + Math.sin(a) * r, 0);
+      if (q) spot = q;
+    }
+  }
+  return spot;
+}
+
+function ev19eCanSpawn() {
+  if (!playing || paused || leveling || bagging || extractPicking) return false;
+  if (ev19e.active || eventInvite || eventFight || boss || bossWarned) return false;
+  if (elapsed < ev19e.nextAt) return false;
+  if (elapsed >= bossNext - EV19E.bossLead) return false;
+  if (elapsed < ev19e.bossDefeatAt + EV19E.bossAfter) return false;
+  return true;
+}
+
+function ev19eOnBossWarn() {
+  if (ev19e.active) {
+    ev19e.active = null;
+    ev19e.st.deferredBoss++;
+  }
+  if (ev19e.nextAt < bossNext + EV19E.bossAfter) {
+    ev19e.nextAt = Math.max(ev19e.nextAt, bossNext + EV19E.bossAfter);
+    nextEventAt = ev19e.nextAt;
+  }
+}
+
+function ev19eOnBossDefeat() {
+  ev19e.bossDefeatAt = elapsed;
+  if (ev19e.nextAt < elapsed + EV19E.bossAfter) {
+    ev19e.nextAt = elapsed + EV19E.bossAfter;
+    nextEventAt = ev19e.nextAt;
+  }
+}
+
+function ev19eSpawn(forceType) {
+  const spot = ev19eSpot();
+  if (!spot) { ev19e.st.fails++; return null; }
+  const type = ev19ePickType(forceType);
+  const d = Math.round(Math.hypot(spot.x - player.x, spot.y - player.y));
+  let ev = null;
+  if (type === 'star') {
+    ev = {
+      type: 'star', x: spot.x, y: spot.y, r: EV19E.star.r,
+      life: EV19E.star.despawn, maxLife: EV19E.star.despawn,
+      charge: 0, need: EV19E.star.chargeNeed, trickleT: 0.6, inside: false, t: 0
+    };
+    banner('☄ Fallen Star crashed!', 'Stand in the glowing crater ring to crack it open (10s) · follow the gold star.', 2.8);
+  } else if (type === 'obelisk') {
+    let rx = spot.x + EV19E.obelisk.relicOff, ry = spot.y;
+    for (let k = 0; k < 8; k++) {
+      const ang = (k / 8) * Math.PI * 2;
+      const tx = spot.x + Math.cos(ang) * EV19E.obelisk.relicOff;
+      const ty = spot.y + Math.sin(ang) * EV19E.obelisk.relicOff;
+      if (!hitsSolid(tx, ty, 18)) { rx = tx; ry = ty; break; }
+    }
+    ev = {
+      type: 'obelisk', x: spot.x, y: spot.y, rx, ry, relicR: EV19E.obelisk.relicR,
+      life: EV19E.obelisk.despawn, maxLife: EV19E.obelisk.despawn,
+      triggered: false, wavesLeft: EV19E.obelisk.waves, waveTimer: 0, rings: [], t: 0
+    };
+    banner('🪦 Wilderness Obelisk appeared!', 'Weave past its crimson rings to claim the Cursed Relic · follow the red diamond.', 2.8);
+  } else {
+    ev = {
+      type: 'horn', x: spot.x, y: spot.y, r: EV19E.horn.r,
+      life: EV19E.horn.despawn, maxLife: EV19E.horn.despawn, t: 0
+    };
+    banner('📯 Penance Horn spotted!', 'Touch it for a 20s live-wave ambush (wave stays!) · follow the bronze horn.', 2.8);
+  }
+  ev19e.active = ev;
+  ev19e.st.spawned++;
+  ev19e.st.byType[type] = (ev19e.st.byType[type] || 0) + 1;
+  ev19e.st.spawns.push({ t: Math.round(elapsed * 10) / 10, type, d });
+  return ev;
+}
+
+function ev19eKnockback(cx, cy, rad, push) {
+  for (const e of enemies) {
+    if (e.hp <= 0 || e.boss) continue;
+    const dx = e.x - cx, dy = e.y - cy, d = Math.hypot(dx, dy) || 1;
+    if (d < rad) {
+      const f = (1 - d / rad) * push;
+      e.x += (dx / d) * f; e.y += (dy / d) * f;
+      if (typeof pushOutOfProps === 'function') pushOutOfProps(e, e.r * ENEMY_FOOT);
+    }
+  }
+}
+
+function ev19eSpawnStarMob(ev) {
+  const ang = rngNext('event') * Math.PI * 2;
+  const distR = ev.r + 55 + rngNext('event') * 55;
+  const q = ch19Walk(ev.x + Math.cos(ang) * distR, ev.y + Math.sin(ang) * distR, 60);
+  const x = q ? q.x : ev.x + Math.cos(ang) * distR;
+  const y = q ? q.y : ev.y + Math.sin(ang) * distR;
+  let t = 0;
+  if (elapsed > 180) t = rngNext('event') < 0.35 ? 2 : (rngNext('event') < 0.55 ? 1 : 0);
+  else if (elapsed > 90) t = rngNext('event') < 0.45 ? 1 : 0;
+  const data = ENEMY_KINDS[t];
+  const sc = lateScale();
+  const hp = Math.max(1, Math.round(data.hp * sc.hp));
+  enemies.push({
+    x, y, ...data, kind: t, side: rngNext('event') < 0.5 ? -1 : 1,
+    maxHp: hp, hp, damage: data.damage * sc.dmg, dmg: Math.max(1, Math.round(data.dmg * sc.dmg)),
+    xp: Math.max(1, Math.round(data.xp * sc.xp)), gold: Math.max(1, Math.round(data.gold * sc.xp)),
+    hit: 0, slow: 0, cd: randIn('event', 0.5, 1.4), windup: 0, windT: 0, slamT: 0, losT: 0, los: false,
+    dead: false, starBonus: true
+  });
+  ev19e.st.starBonusSpawned++;
+}
+
+function ev19eObeliskWave(ev) {
+  const cfg = EV19E.obelisk;
+  const n = cfg.ringsMin + Math.floor(rngNext('event') * (cfg.ringsMax - cfg.ringsMin + 1));
+  const placed = [];
+  const okSpot = (px, py) => {
+    for (const p of placed) if (Math.hypot(p.x - px, p.y - py) < cfg.ringR * 1.9) return false;
+    return true;
+  };
+  const oa = rngNext('event') * Math.PI * 2, od = 18 + rngNext('event') * 24;
+  placed.push({ x: player.x + Math.cos(oa) * od, y: player.y + Math.sin(oa) * od });
+  const baseA = rngNext('event') * Math.PI * 2;
+  for (let i = 1; i < n; i++) {
+    let added = false;
+    for (let tr = 0; tr < 12; tr++) {
+      const a = baseA + (i / n) * Math.PI * 2 + (rngNext('event') - 0.5) * 0.6;
+      const r = 60 + rngNext('event') * 155;
+      const px = ev.x + Math.cos(a) * r, py = ev.y + Math.sin(a) * r;
+      if (okSpot(px, py)) { placed.push({ x: px, y: py }); added = true; break; }
+    }
+    if (!added) {
+      const a = baseA + i * 1.7;
+      placed.push({ x: ev.x + Math.cos(a) * 145, y: ev.y + Math.sin(a) * 145 });
+    }
+  }
+  for (const p of placed) {
+    ev.rings.push({ x: p.x, y: p.y, r: cfg.ringR, tele: cfg.teleT, maxTele: cfg.teleT, blast: cfg.blastT, maxBlast: cfg.blastT, hitPlayer: false, hitMobs: false });
+  }
+  ev19e.st.obeliskWaves++;
+  try { sfx('boss'); } catch (e) {}
+}
+
+function ev19eObeliskHitPlayer(ev) {
+  if (player.invuln > 0) return false;
+  if (shieldBlock()) return false;
+  let dmg = Math.max(1, Math.round(player.maxHp * EV19E.obelisk.dmgFrac));
+  if (player.hp >= player.maxHp && dmg >= player.maxHp) dmg = Math.max(1, player.maxHp - 1);
+  if (player.bloodShield > 0) { const abs = Math.min(player.bloodShield, dmg); player.bloodShield -= abs; dmg -= abs; }
+  player.hp -= dmg;
+  if (dmg > 0 && RULE_BUILD.rules) ruleHit();
+  if (dmg > 0 && PV_BUILD.on) pvHit();
+  player.invuln = Math.max(player.invuln, HIT_MERCY);
+  shake = Math.max(shake, 0.28);
+  try { sfx('hurt'); } catch (e) {}
+  splatAt(player.x + frand(-6, 6), player.y - 22, dmg, 'hurt');
+  ev19e.st.obeliskHits++;
+  return true;
+}
+
+function ev19eCacheOpt(kind, bonus) {
+  if (kind === 'star') {
+    const coins = Math.round((45 + elapsed / 3.2) * coinMul());
+    const xp = Math.round(player.next * 0.75);
+    return {
+      kind: 'cache', tag: 'STARLIGHT CACHE', tk: 'r', name: '☄ Starlight Cache',
+      text: '+' + coins + ' coins and +' + xp + ' XP.',
+      apply: () => { addRunGold(coins); player.xp += xp; return null; },
+      rec: { kind: 'cache', ev: 'star', coins, xp }
+    };
+  }
+  if (kind === 'obelisk') {
+    const coins = Math.round((65 + elapsed / 2.6) * coinMul());
+    const xp = Math.round(player.next * 0.65);
+    return {
+      kind: 'cache', tag: 'CURSED SPOILS', tk: 'r', name: '🪦 Cursed Spoils',
+      text: '+' + coins + ' coins and +' + xp + ' XP.',
+      apply: () => { addRunGold(coins); player.xp += xp; return null; },
+      rec: { kind: 'cache', ev: 'obelisk', coins, xp }
+    };
+  }
+  const coins = Math.round(((bonus ? 65 : 48) + elapsed / 3) * coinMul());
+  const xp = Math.round(player.next * (bonus ? 0.85 : 0.65));
+  const ren = bonus ? 5 : 3;
+  return {
+    kind: 'cache', tag: bonus ? 'PENANCE SPOILS · CLEAR' : 'PENANCE SPOILS', tk: 'r', name: '📯 Penance Spoils',
+    text: '+' + coins + ' coins, +' + xp + ' XP, and +' + ren + ' renown.',
+    apply: () => { addRunGold(coins); player.xp += xp; save.renown += ren; renownEvent += ren; persist(); return null; },
+    rec: { kind: 'cache', ev: 'horn', coins, xp, ren, bonus: !!bonus }
+  };
+}
+
+function ev19eRewardOpts(kind, bonus) {
+  const tier = ch19Tier(true);
+  const opts = [];
+  if (kind === 'obelisk') {
+    const it1 = ch19ItemOpt(tier, true, []);
+    if (it1) opts.push(it1);
+    const it2 = ch19ItemOpt(tier, true, it1 ? [it1.id] : []);
+    if (it2 && (!it1 || it2.id !== it1.id)) opts.push(it2);
+    else { const cd = ch19CardOpt(tier); if (cd) opts.push(cd); }
+    opts.push(ev19eCacheOpt('obelisk', bonus));
+  } else {
+    const cd = ch19CardOpt(tier);
+    const it1 = ch19ItemOpt(tier, true, []);
+    if (cd) opts.push(cd);
+    if (it1) opts.push(it1);
+    if (opts.length < 2) {
+      const it2 = ch19ItemOpt(tier, true, it1 ? [it1.id] : []);
+      if (it2 && (!it1 || it2.id !== it1.id)) opts.push(it2);
+    }
+    opts.push(ev19eCacheOpt(kind, bonus));
+  }
+  while (opts.length < 3) {
+    const usedIds = opts.filter(o => o.kind === 'item').map(o => o.id);
+    const extra = ch19ItemOpt(tier, true, usedIds);
+    if (extra && usedIds.indexOf(extra.id) < 0) opts.push(extra);
+    else { opts.push(ev19eCacheOpt(kind, true)); break; }
+  }
+  return { tier, opts };
+}
+
+function ev19eOpenReward(kind, bonus) {
+  if (!playing && !leveling && player.hp <= 0) return;
+  if (player.hp <= 0) return;
+  let pack;
+  try {
+    pack = ev19eRewardOpts(kind, bonus);
+    if (!pack || !pack.opts || !pack.opts.length) throw new Error('ev19e: empty reward opts');
+  } catch (e) { ev19e.st.fails++; noteErr('other', e, 'ev19e reward'); return; }
+  const { tier, opts } = pack;
+  ev19e.st.sheets++;
+  ev19e.picking = true; chestPicking = true; leveling = true; playing = false; paused = false; hideToast();
+  const META = {
+    star: { icon: '☄', title: '☄ Fallen Star', sub: 'The star cracked open! Choose your reward.', cls: 'ct-star' },
+    obelisk: { icon: '🪦', title: '🪦 Cursed Relic', sub: 'You braved the obelisk! Choose your spoils.', cls: 'ct-obelisk' },
+    horn: { icon: '📯', title: bonus ? '📯 Penance Cleared!' : '📯 Penance Survived!', sub: 'The ambush broke! Choose your reward.', cls: 'ct-horn' }
+  }[kind] || { icon: '✨', title: '✨ Event Reward', sub: 'Choose one.', cls: 'ct-rare' };
+  const TL = { common: 'COMMON', rare: '◆ RARE', epic: '◆◆ EPIC' };
+  let done = false;
+  const choose = idx => {
+    if (done) return; done = true;
+    cancelLevelUi();
+    const o = opts[idx] || opts[0]; let item = null;
+    try {
+      ev19e.st.picks[o.kind] = (ev19e.st.picks[o.kind] || 0) + 1;
+      ev19e.st.log.push({ t: Math.round(elapsed), ev: kind, tier, kinds: opts.map(q => q.kind), pick: o.rec });
+      item = o.apply();
+      applyStyle(player.style);
+      if (o.kind !== 'item') banner(META.icon + ' ' + o.name, o.text, 2.4);
+    } catch (err) { ev19e.st.fails++; noteErr('other', err, 'ev19e pick'); }
+    $('overlay').style.display = 'none';
+    leveling = false; chestPicking = false; ev19e.picking = false;
+    if (player.hp <= 0) { endRun(); return; }
+    playing = true; startLoop();
+    if (item) { const d0 = itemDef(item.id) || {}; banner(META.icon + ' ' + (d0.icon || '') + ' ' + (d0.n || ''), d0.d || '', 2.4); offerItem(item); }
+  };
+  try {
+    $('panel').innerHTML =
+      '<h2 class="ch19title ' + META.cls + '">' + META.title + ' · ' + (TL[tier] || '◆ RARE') + '</h2>' +
+      '<p>' + META.sub + '</p>' +
+      opts.map((o, i) =>
+        '<button class="choice chestpick ev19epick' + (o.tk ? ' tier-' + o.tk : '') + '" type="button" data-i="' + i + '" data-kind="' + o.kind + '" data-ev="' + kind + '" data-ctier="' + tier + '"' + (o.itier ? ' data-itier="' + o.itier + '"' : '') + '>' +
+        '<span class="tiertag">' + o.tag + '</span><strong>' + o.name + '</strong><span class="small">' + o.text + '</span></button>'
+      ).join('');
+    $('overlay').style.display = 'flex';
+    $('panel').querySelectorAll('button[data-i]').forEach(btn => {
+      btn.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); choose(+btn.dataset.i); };
+    });
+  } catch (err) { ev19e.st.fails++; choose(0); return; }
+  const menuVisible = () => { const ov = $('overlay'); return ov.style.display !== 'none' && ov.offsetWidth > 0 && ov.offsetHeight > 0 && $('panel').offsetHeight > 0; };
+  function safetyTap(ev) { if (!menuVisible()) { ev.preventDefault(); choose(0); } }
+  levelSafetyTap = safetyTap;
+  document.addEventListener('pointerdown', safetyTap, true);
+  levelSafetyTimer = setTimeout(() => { if (!menuVisible()) choose(0); }, 600);
+  resetJoystick();
+  try { sfx('chest'); } catch (e) {}
+}
+
+function triggerPenanceSwarm19e() {
+  if (eventFight || leveling) return;
+  const power = eventPower();
+  const tier = eventTier();
+  const p = eventParams(tier);
+  eventFight = {
+    t: EV19E.horn.fightT, maxT: EV19E.horn.fightT, power, tier,
+    cap: p.cap, gap: p.gap, refill: p.refill, mix: p.mix,
+    trickle: 0, burstLeft: Math.max(4, Math.round(p.burst * 0.75)), burstAng: 0,
+    renownPaid: 0, cleared: false, bossDeferFrom: elapsed, wiped: 0, ev19e: true
+  };
+  ev19e.st.hornTriggered++;
+  spawnClock = 0;
+  waveResumeIn = 0;
+  shake = Math.max(shake, 0.3);
+  player.invuln = Math.max(player.invuln, 0.55);
+  banner('📯 Penance Ambush!', 'The live wave stays! Survive 20s as Penance pour in.', 2.8);
+  try { sfx('special'); } catch (err) {}
+}
+
+function payoutPenance19e(cleared) {
+  if (!eventFight || eventFight.renownPaid) return;
+  const power = eventFight.power;
+  const coins = Math.round((22 + elapsed / 6) * coinMul());
+  const renBase = 3 + Math.floor(elapsed / 80);
+  const renClear = cleared ? (2 + Math.floor(power)) : 0;
+  const ren = renBase + renClear;
+  addRunGold(coins);
+  save.renown += ren;
+  renownEvent += ren;
+  eventFight.renownPaid = ren;
+  const nOrbs = 2 + Math.floor(power);
+  for (let i = 0; i < nOrbs; i++) {
+    const a = (i / nOrbs) * 6.283;
+    orbs.push({ x: player.x + Math.cos(a) * 30, y: player.y + Math.sin(a) * 30,
+      xp: Math.round(70 * 1.2 * power), gold: 0, r: 9, elite: true });
+  }
+  penanceBuff = 18 + 6 * power;
+  penanceDmg = 1.10 + 0.04 * power;
+  if (cleared) {
+    addRunGold(Math.round(18 * power));
+    banner('📯 Ambush cleared!', '+' + coins + ' coins · +' + ren + ' renown · adrenaline · Pick 1 of 3!', 2.6);
+  } else {
+    banner('📯 Ambush survived!', '+' + coins + ' coins · +' + ren + ' renown · adrenaline · Pick 1 of 3!', 2.6);
+  }
+  persist();
+}
+
+function endPenanceFight19e(flee) {
+  if (!eventFight) return;
+  const alive = playing && player.hp > 0;
+  const cleared = eventFight.cleared || countPenance() === 0;
+  if (!eventFight.renownPaid && alive) payoutPenance19e(cleared);
+  if (flee) {
+    for (const e of enemies) if (e.penance && e.hp > 0) { e.hp = 0; e.dead = true; e.penanceFlee = true; }
+  }
+  if (eventFight.bossDeferFrom != null) bossNext += Math.max(0, elapsed - eventFight.bossDeferFrom);
+  eventFight = null;
+  spawnClock = 0;
+  waveResumeIn = 0.85;
+  ev19e.st.completed++;
+  ev19e.st.doneByType.horn++;
+  if (cleared) ev19e.st.hornCleared++; else ev19e.st.hornSurvived++;
+  ev19eScheduleNext();
+  if (alive && !leveling && !bagging && !extractPicking) ev19eOpenReward('horn', cleared);
+}
+
+function ev19eUpdate(dt) {
+  try {
+    const ev = ev19e.active;
+    if (ev) {
+      ev.t += dt;
+      ev.life -= dt;
+      if (ev.type === 'star') {
+        const d = Math.hypot(player.x - ev.x, player.y - ev.y);
+        ev.inside = d <= ev.r;
+        if (ev.inside) {
+          ev.charge = Math.min(ev.need, ev.charge + dt);
+          ev.trickleT -= dt;
+          if (ev.trickleT <= 0) {
+            ev.trickleT = EV19E.star.trickleEvery;
+            let liveBonus = 0;
+            for (const e of enemies) if (e.starBonus && e.hp > 0) liveBonus++;
+            if (liveBonus < EV19E.star.trickleCap && enemies.length < liveCap() + EV19E.star.trickleCap) {
+              ev19eSpawnStarMob(ev);
+            }
+          }
+        } else {
+          ev.charge = Math.max(0, ev.charge - EV19E.star.decayRate * dt);
+        }
+        if (ev.charge >= ev.need) {
+          for (let i = 0; i < 32; i++) {
+            const a = (i / 32) * 6.283, v = frand(80, 240);
+            particles.push({ x: ev.x, y: ev.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.65, color: i % 2 ? '#ffe066' : '#7ef0ff', size: 4.5 });
+          }
+          ev19eKnockback(ev.x, ev.y, EV19E.star.kbR, EV19E.star.kbPush);
+          player.invuln = Math.max(player.invuln, 0.7);
+          shake = Math.max(shake, 0.45);
+          ev19e.active = null;
+          ev19e.st.completed++; ev19e.st.doneByType.star++;
+          ev19eScheduleNext();
+          ev19eOpenReward('star', false);
+          return;
+        } else if (ev.life <= 0) {
+          ev19e.active = null; ev19e.st.expired++;
+          banner('☄ Fallen Star crumbled away.', 'Another event will arrive later.', 2.0);
+          ev19eScheduleNext();
+        }
+      } else if (ev.type === 'obelisk') {
+        const dOb = Math.hypot(player.x - ev.x, player.y - ev.y);
+        if (!ev.triggered && dOb <= EV19E.obelisk.trigDist) {
+          ev.triggered = true; ev.waveTimer = 0.05;
+          banner('🪦 Wilderness Obelisk awakens!', 'Dodge the crimson rings and grab the Cursed Relic!', 2.4);
+        }
+        if (ev.triggered && ev.wavesLeft > 0) {
+          ev.waveTimer -= dt;
+          if (ev.waveTimer <= 0) {
+            ev19eObeliskWave(ev);
+            ev.wavesLeft--;
+            ev.waveTimer = EV19E.obelisk.waveGap;
+          }
+        }
+        for (const rg of ev.rings) {
+          if (rg.tele > 0) {
+            rg.tele -= dt;
+          } else {
+            if (!rg.hitPlayer && Math.hypot(player.x - rg.x, player.y - rg.y) < rg.r + player.r * 0.45) {
+              ev19eObeliskHitPlayer(ev);
+              rg.hitPlayer = true;
+            }
+            if (!rg.hitMobs) {
+              rg.hitMobs = true;
+              const mdmg = Math.max(6, Math.round((typeof wDmg === 'function' ? wDmg() : 12) * EV19E.obelisk.mobSplashMul));
+              for (const e of enemies) {
+                if (e.hp <= 0 || e.boss) continue;
+                if (Math.hypot(e.x - rg.x, e.y - rg.y) < rg.r + e.r) {
+                  hurt(e, mdmg, false, true, 'event');
+                  ev19e.st.obeliskMobHits++;
+                }
+              }
+              for (let i = 0; i < 12; i++) {
+                const a = (i / 12) * 6.283, v = frand(50, 150);
+                particles.push({ x: rg.x, y: rg.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.45, color: i % 2 ? '#ff3b5c' : '#ff9a3c', size: 4 });
+              }
+            }
+            rg.blast -= dt;
+          }
+        }
+        if (ev.rings.some(rg => rg.blast <= 0)) ev.rings = ev.rings.filter(rg => rg.blast > 0);
+        if (!leveling && Math.hypot(player.x - ev.rx, player.y - ev.ry) < ev.relicR + player.r) {
+          ev.rings = [];
+          for (let i = 0; i < 28; i++) {
+            const a = (i / 28) * 6.283, v = frand(70, 210);
+            particles.push({ x: ev.rx, y: ev.ry, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.55, color: i % 2 ? '#ff4a70' : '#ffe088', size: 4 });
+          }
+          ev19eKnockback(ev.rx, ev.ry, EV19E.obelisk.kbR, EV19E.obelisk.kbPush);
+          player.invuln = Math.max(player.invuln, EV19E.obelisk.graceT);
+          shake = Math.max(shake, 0.35);
+          ev19e.active = null;
+          ev19e.st.completed++; ev19e.st.doneByType.obelisk++;
+          ev19eScheduleNext();
+          ev19eOpenReward('obelisk', false);
+          return;
+        } else if (ev.life <= 0) {
+          ev.rings = [];
+          ev19e.active = null; ev19e.st.expired++;
+          banner('🪦 The Wilderness Obelisk collapsed.', 'Another event will arrive later.', 2.0);
+          ev19eScheduleNext();
+        }
+      } else if (ev.type === 'horn') {
+        if (ev.life <= 0) {
+          ev19e.active = null; ev19e.st.expired++;
+          ev19eScheduleNext();
+        } else if (!leveling && dist(ev, player) < ev.r + player.r) {
+          ev19e.active = null;
+          triggerPenanceSwarm19e();
+        } else if (window.__evPol === 'trigger' && !leveling) {
+          player.x = ev.x; player.y = ev.y;
+          ev19e.active = null;
+          triggerPenanceSwarm19e();
+        }
+      }
+    } else if (ev19eCanSpawn()) {
+      ev19eSpawn();
+    }
+
+    if (eventFight) {
+      if (eventFight.burstLeft > 0) {
+        const total = Math.max(4, Math.round(eventParams(eventFight.tier).burst * 0.75));
+        while (eventFight.burstLeft > 0 && enemies.length < 95) {
+          const i = total - eventFight.burstLeft;
+          spawnPenanceOne(pickPenanceKind(eventFight.mix), (i / total) * 6.283);
+          eventFight.burstLeft--;
+        }
+      }
+      eventFight.trickle -= dt;
+      if (eventFight.trickle <= 0) {
+        eventFight.trickle = eventFight.gap;
+        if (countPenance() < eventFight.refill && enemies.length < 95) {
+          spawnPenanceOne(pickPenanceKind(eventFight.mix));
+        }
+      }
+      eventFight.t -= dt;
+      if (!eventFight.cleared && countPenance() === 0 && eventFight.t < eventFight.maxT - 0.5 && eventFight.burstLeft <= 0) {
+        eventFight.cleared = true;
+        eventFight.refill = 0;
+        payoutPenance19e(true);
+        eventFight.t = Math.min(eventFight.t, 1.2);
+      }
+      if (eventFight.t <= 0) endPenanceFight19e(true);
+    }
+    if (penanceBuff > 0) penanceBuff = Math.max(0, penanceBuff - dt);
+    updateWavePoofs(dt);
+  } catch (e) { ev19e.st.fails++; noteErr('other', e, 'ev19e'); }
+}
+
+function ev19eGoalNow() {
+  if (eventFight) return '📯 Penance ambush ' + fmt(Math.max(0, eventFight.t));
+  const ev = ev19e.active;
+  if (!ev) return null;
+  if (ev.type === 'star') {
+    const pct = Math.min(100, Math.round((ev.charge / ev.need) * 100));
+    return '☄ Fallen Star ' + pct + '% · ' + Math.ceil(ev.life) + 's';
+  }
+  if (ev.type === 'obelisk') return '🪦 Wilderness Obelisk · ' + Math.ceil(ev.life) + 's';
+  return '📯 Penance Horn · ' + Math.ceil(ev.life) + 's';
+}
+
+function ev19ePillHtml() {
+  const ev = ev19e.active;
+  if (!ev) return '';
+  if (ev.type === 'star') {
+    const pct = Math.min(100, Math.round((ev.charge / ev.need) * 100));
+    return '<div class="pill ev">☄ ' + pct + '% · ' + Math.ceil(ev.life) + 's</div>';
+  }
+  if (ev.type === 'obelisk') return '<div class="pill ev">🪦 ' + Math.ceil(ev.life) + 's</div>';
+  return '<div class="pill ev">📯 ' + Math.ceil(ev.life) + 's</div>';
+}
+
+function ev19eDraw() {
+  const ev = ev19e.active;
+  if (!ev) return;
+  if (ev.type === 'star') {
+    const pct = Math.max(0, Math.min(1, ev.charge / ev.need));
+    const pu = 0.5 + 0.5 * Math.sin(ev.t * 4.5);
+    ctx.save();
+    ctx.fillStyle = ev.inside ? 'rgba(255,224,102,0.16)' : 'rgba(255,204,70,0.09)';
+    ctx.beginPath(); ctx.arc(ev.x, ev.y, ev.r, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = ev.inside ? '#ffe87a' : 'rgba(255,214,88,0.75)';
+    ctx.lineWidth = ev.inside ? 4 : 2.5;
+    ctx.setLineDash([12, 8]);
+    ctx.beginPath(); ctx.arc(ev.x, ev.y, ev.r, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+    if (pct > 0) {
+      ctx.strokeStyle = '#7ef0ff';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.arc(ev.x, ev.y, ev.r - 5, -Math.PI / 2, -Math.PI / 2 + pct * Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(0,0,0,0.4)';
+    ctx.beginPath(); ctx.ellipse(ev.x, ev.y + 18, 22, 9, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,224,102,' + (0.28 + 0.2 * pu) + ')';
+    ctx.beginPath(); ctx.arc(ev.x, ev.y, 26 + 4 * pu, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#3b3348'; ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(ev.x, ev.y, 17, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.font = '20px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('☄', ev.x, ev.y + 1);
+    const lbl = ev.inside ? ('CHARGING ' + Math.round(pct * 100) + '%') : ('FALLEN STAR · ' + Math.ceil(ev.life) + 's');
+    ctx.font = 'bold 12px system-ui,Segoe UI,sans-serif';
+    ctx.lineWidth = 3; ctx.strokeStyle = '#1d1406'; ctx.fillStyle = ev.inside ? '#9af6ff' : '#ffe88a';
+    ctx.strokeText(lbl, ev.x, ev.y - 30); ctx.fillText(lbl, ev.x, ev.y - 30);
+    ctx.restore();
+  } else if (ev.type === 'obelisk') {
+    const pu = 0.5 + 0.5 * Math.sin(ev.t * 5);
+    ctx.save();
+    for (const rg of ev.rings) {
+      if (rg.tele > 0) {
+        const prog = 1 - Math.max(0, rg.tele / rg.maxTele);
+        ctx.fillStyle = 'rgba(255,40,75,0.12)';
+        ctx.beginPath(); ctx.arc(rg.x, rg.y, rg.r, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(255,55,90,' + (0.16 + 0.26 * prog) + ')';
+        ctx.beginPath(); ctx.arc(rg.x, rg.y, Math.max(4, rg.r * prog), 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#ff4a6e'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(rg.x, rg.y, rg.r, 0, Math.PI * 2); ctx.stroke();
+      } else {
+        const a = Math.max(0, rg.blast / rg.maxBlast);
+        ctx.fillStyle = 'rgba(255,70,40,' + (0.65 * a) + ')';
+        ctx.beginPath(); ctx.arc(rg.x, rg.y, rg.r * (1.06 - 0.06 * a), 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#ffd27a'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(rg.x, rg.y, rg.r, 0, Math.PI * 2); ctx.stroke();
+      }
+    }
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.beginPath(); ctx.ellipse(ev.x, ev.y + 18, 18, 7, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(220,30,70,' + (0.20 + 0.18 * pu) + ')';
+    ctx.beginPath(); ctx.arc(ev.x, ev.y, 30 + 4 * pu, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#241826'; ctx.strokeStyle = '#ff4a6e'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(ev.x, ev.y - 26); ctx.lineTo(ev.x + 12, ev.y + 14); ctx.lineTo(ev.x - 12, ev.y + 14); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    const bob = Math.sin(ev.t * 4) * 3;
+    ctx.fillStyle = 'rgba(255,210,90,' + (0.25 + 0.2 * pu) + ')';
+    ctx.beginPath(); ctx.arc(ev.rx, ev.ry + bob, 22 + 3 * pu, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#ff6b86'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(ev.rx, ev.ry + bob, 15, 0, Math.PI * 2); ctx.stroke();
+    ctx.font = '18px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('💎', ev.rx, ev.ry + bob + 1);
+    ctx.font = 'bold 11px system-ui,Segoe UI,sans-serif';
+    ctx.lineWidth = 3; ctx.strokeStyle = '#20060c'; ctx.fillStyle = '#ffd88a';
+    ctx.strokeText('RELIC · ' + Math.ceil(ev.life) + 's', ev.rx, ev.ry - 24);
+    ctx.fillText('RELIC · ' + Math.ceil(ev.life) + 's', ev.rx, ev.ry - 24);
+    ctx.restore();
+  } else if (ev.type === 'horn') {
+    const pulse = 0.65 + 0.35 * Math.sin(ev.t * 6);
+    ctx.save();
+    ctx.globalAlpha = pulse;
+    ctx.strokeStyle = '#e0a050'; ctx.lineWidth = 3.5;
+    ctx.beginPath(); ctx.arc(ev.x, ev.y, 24, 0, Math.PI * 2); ctx.stroke();
+    ctx.globalAlpha = 0.25; ctx.fillStyle = '#e0a050';
+    ctx.beginPath(); ctx.arc(ev.x, ev.y, 20, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 1; ctx.font = '22px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('📯', ev.x, ev.y + 1);
+    ctx.font = 'bold 11px system-ui,Segoe UI,sans-serif';
+    ctx.lineWidth = 3; ctx.strokeStyle = '#2a1606'; ctx.fillStyle = '#f8d290';
+    ctx.strokeText('HORN · ' + Math.ceil(ev.life) + 's', ev.x, ev.y - 28);
+    ctx.fillText('HORN · ' + Math.ceil(ev.life) + 's', ev.x, ev.y - 28);
+    ctx.restore();
+  }
+}
+
+function ev19eDrawArrow(ox, oy) {
+  const ev = ev19e.active;
+  if (!ev) return;
+  const sx = ev.x + ox, sy = ev.y + oy;
+  if (sx > 0 && sx < W && sy > 0 && sy < H) return;
+  const ang = Math.atan2(sy - H / 2, sx - W / 2), co = Math.cos(ang), si = Math.sin(ang), R = miniArrowRect();
+  const kx = co > 0 ? (R.r - W / 2) / co : co < 0 ? (R.l - W / 2) / co : 1e9;
+  const ky = si > 0 ? (R.b - H / 2) / si : si < 0 ? (R.t - H / 2) / si : 1e9;
+  const k = Math.max(20, Math.min(kx, ky)), ax = W / 2 + co * k, ay = H / 2 + si * k;
+  const sty = ev.type === 'star'
+    ? { fill: '#ffe066', stroke: '#5e3818', txt: '#fff0a8', ic: '☄' }
+    : ev.type === 'obelisk'
+      ? { fill: '#ff3b5c', stroke: '#3a0814', txt: '#ffb0be', ic: '🪦' }
+      : { fill: '#e0a050', stroke: '#4e2a0c', txt: '#f8d290', ic: '📯' };
+  ctx.save(); ctx.translate(ax, ay); ctx.rotate(ang); ctx.scale(1.15, 1.15);
+  ctx.globalAlpha = 0.85 + 0.15 * Math.sin(ev.t * 5);
+  ctx.fillStyle = sty.fill; ctx.strokeStyle = sty.stroke; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(-8, -9); ctx.lineTo(-8, 9); ctx.closePath();
+  ctx.fill(); ctx.stroke(); ctx.restore();
+  const lx = ax - co * 32, ly = ay - si * 28;
+  ctx.save(); ctx.font = 'bold 12px system-ui,Segoe UI,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.lineWidth = 3; ctx.strokeStyle = '#181008'; ctx.fillStyle = sty.txt;
+  const lbl = sty.ic + ' ' + Math.ceil(ev.life) + 's';
+  ctx.strokeText(lbl, lx, ly); ctx.fillText(lbl, lx, ly); ctx.restore();
+}
+
+function ev19eDrawMinimap(m, toX, toY, clampEdge, S) {
+  const ev = ev19e.active;
+  if (!ev) return;
+  const p = clampEdge(toX(ev.x), toY(ev.y), 6);
+  const sc = S / 96;
+  m.save();
+  if (ev.type === 'star') {
+    const ro = 5.4 * sc, ri = 2.4 * sc;
+    m.fillStyle = '#ffe066'; m.strokeStyle = '#5e3818'; m.lineWidth = 1.2;
+    m.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 === 0 ? ro : ri;
+      const a = -Math.PI / 2 + (i * Math.PI) / 5;
+      if (i === 0) m.moveTo(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r);
+      else m.lineTo(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r);
+    }
+    m.closePath(); m.fill(); m.stroke();
+  } else if (ev.type === 'obelisk') {
+    const sz = 5.0 * sc;
+    m.fillStyle = '#ff3b5c'; m.strokeStyle = '#3a0814'; m.lineWidth = 1.3;
+    m.beginPath();
+    m.moveTo(p.x, p.y - sz); m.lineTo(p.x + sz, p.y); m.lineTo(p.x, p.y + sz); m.lineTo(p.x - sz, p.y);
+    m.closePath(); m.fill(); m.stroke();
+  } else {
+    m.fillStyle = '#e0a050'; m.strokeStyle = '#4e2a0c'; m.lineWidth = 1.5;
+    m.beginPath(); m.arc(p.x, p.y, 4.4 * sc, 0, Math.PI * 2); m.fill(); m.stroke();
+  }
+  m.restore();
+}
+
+function ev19eDebug() {
+  return {
+    on: EVENTS19E,
+    timedChestsOn: ev19eTimedChestsOn(),
+    cfg: JSON.parse(JSON.stringify(EV19E)),
+    active: ev19e.active ? JSON.parse(JSON.stringify(ev19e.active)) : null,
+    nextAt: ev19e.nextAt,
+    lastType: ev19e.lastType,
+    bossDefeatAt: ev19e.bossDefeatAt,
+    picking: ev19e.picking,
+    st: JSON.parse(JSON.stringify(ev19e.st))
+  };
+}
+
 function openChestPick19d(c) {
   let opts, tier;
   try { tier = ch19Tier(!!c.royal); opts = c.royal ? ch19RoyalOpts(tier) : ch19Opts(tier); if (!opts.length || !opts.some(q => q.kind === 'item')) throw new Error('chest19d: bad options'); }
@@ -6317,6 +7174,7 @@ function renderBuffs() {
   if (player.bloodShield > 0) h += '<div class="pill">🩸 ' + Math.ceil(player.bloodShield) + '</div>';
   if (player.netSpot) h += '<div class="pill">✨ spot</div>';
   if (player.m.cookC) h += '<div class="pill">🦈 ' + Math.ceil(player.feastT) + 's</div>';
+  if (EVENTS19E) h += ev19ePillHtml();
   if (eventInvite) h += '<div class="pill ev">📯 ' + Math.ceil(eventInvite.life) + 's</div>';
   if (eventFight) h += '<div class="pill ev">📯 Swarm ' + Math.ceil(eventFight.t) + 's · ' + countPenance() + '</div>';
   if (penanceBuff > 0) h += '<div class="pill ev">📯 ' + Math.ceil(penanceBuff) + 's</div>';
@@ -6602,6 +7460,7 @@ function updateBoss(dt) {
     } else if (!bossWarned && elapsed >= bossNext - BOSS_WARN) {
       bossWarned = true; bossWarnAt = elapsed;
       eventInvite = null; // a waiting horn yields; an active swarm is already deferred above
+      if (EVENTS19E) ev19eOnBossWarn();
       banner('⚠ The ground trembles…', 'Something enormous is coming.', BOSS_WARN, true);
       sfx('boss');
       shake = Math.max(shake, 0.35);
@@ -6712,6 +7571,7 @@ function bossDefeated(e) {
     particles.push({ x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.6 + Math.random() * 0.5,
       color: i % 3 === 0 ? '#ffd24a' : (i % 3 === 1 ? '#ff5a2a' : '#3a3446'), size: 5 });
   }
+  if (EVENTS19E) ev19eOnBossDefeat();
   banner('🐉 King Black Dragon defeated!', '+' + coins + ' coins · +' + xp + ' XP · a royal chest dropped!', 3.5);
 }
 
@@ -9793,10 +10653,12 @@ function update(dt) {
   // Royal chests (from the dragon) are unchanged; the dragon itself is deferred until the swarm ends.
   while (elapsed >= nextChestAt) {
     if (CHEST19D) { // 0.19d: every 150 s +-20 s, far away, max 3 waiting
-      try { spawnTimedChest19d(); } catch (e) { CH19_ST.fails++; noteErr('other', e, 'chest19d spawn'); if (spawnMinuteChest()) chests[chests.length - 1].rolls = 1; }
-      nextChestAt += ch19Next(); if (BUFF19D2) bf19AfterChest(); continue; // 0.19d2: odd chests schedule a map buff halfway to the next chest
+      if (ev19eTimedChestsOn()) {
+        try { spawnTimedChest19d(); } catch (e) { CH19_ST.fails++; noteErr('other', e, 'chest19d spawn'); if (spawnMinuteChest()) chests[chests.length - 1].rolls = 1; }
+      }
+      nextChestAt += ch19Next(); if (BUFF19D2) bf19AfterChest(); continue; // 0.19d2/0.19e: buffs stay on beat even when timed chests are off
     }
-    spawnMinuteChest();
+    if (ev19eTimedChestsOn()) spawnMinuteChest();
     nextChestAt += 60;
   }
 
@@ -9849,6 +10711,7 @@ function update(dt) {
     let edx = tx - e.x, edy = ty - e.y;
     let ed = Math.hypot(edx, edy) || 1;
     let sp = e.speed * (e.slow > 0 ? 0.38 : e.chill > 0 ? 0.75 : (e.earthT > elapsed ? 1 - (e.earthS || 0) : 1)); // 0.19b Earth runes
+    if (EVENTS19E && ev19e.active && ev19e.active.type === 'star' && ev19e.active.inside && !e.boss && Math.hypot(e.x - ev19e.active.x, e.y - ev19e.active.y) < EV19E.star.pullDist) sp *= EV19E.star.pullMul;
     if (e.freezeT > 0 || e.root > 0) sp = 0;
     if (e.boss && e.atk) sp = 0;
     e.slow = Math.max(0, (e.slow || 0) - dt);
@@ -10219,6 +11082,7 @@ function draw() {
     ctx.fillStyle = '#ffd24a'; ctx.fillRect(c.x - 3, y + 5, 6, 6); // lock
   }
   if (BUFF19D2) bf19Draw(); // 0.19d2
+  if (EVENTS19E) ev19eDraw(); // 0.19e
   if (typeof drawExtractShrine === 'function') drawExtractShrine();
   if (typeof drawGroundItems === 'function') drawGroundItems();
 
@@ -10543,6 +11407,7 @@ function draw() {
   // 0.6: (now shared edgeArrow helper) + a bigger red arrow for the boss
   for (const c of chests) { if (CHEST19D && c.timed) { try { ch19Arrow(c, c.x + ox, c.y + oy); } catch (e) {} continue; } edgeArrow(c.x + ox, c.y + oy, '#ffd24a', '#5e3818', 0.75 + 0.25 * Math.sin(c.t * 5), 1); } // 0.19d
   if (BUFF19D2) for (const b of mapBuffs) { try { bf19Arrow(b, b.x + ox, b.y + oy); } catch (e) {} } // 0.19d2: small violet pointer
+  if (EVENTS19E) { try { ev19eDrawArrow(ox, oy); } catch (e) {} } // 0.19e
   if (extractShrine) edgeArrow(extractShrine.x + ox, extractShrine.y + oy, '#ffe27a', '#3a2a08', 0.85 + 0.15 * Math.sin((extractShrine.t || 0) * 5), 1.25);
   for (const g of groundItems) edgeArrow(g.x + ox, g.y + oy, '#c8e8a0', '#3a5a30', 0.7 + 0.2 * Math.sin((g.t || 0) * 5), 0.85);
   for (const mag of magnets) edgeArrow(mag.x + ox, mag.y + oy, '#7ae0ff', '#2a6a80', 0.8 + 0.2 * Math.sin((mag.t || 0) * 6), 1.15);
@@ -10743,7 +11608,7 @@ function togglePause() {
         <button type="button" id="splatToggle" aria-pressed="true">💢 Numbers on</button>
         <button type="button" id="mapToggle" aria-pressed="true">🗺️ Map on</button>
       </div>
-      ${msTableHtml()}${fortInfoHtml()}${healInfoHtml()}${capsInfoHtml()}
+      ${typeof ev19ePauseHtml === "function" ? ev19ePauseHtml() : ""}${msTableHtml()}${fortInfoHtml()}${healInfoHtml()}${capsInfoHtml()}
       <div id="pauseAtkMount"></div>
       <div id="pauseBagMount"></div>
       <button id="resume">Resume</button>
@@ -11208,7 +12073,8 @@ if (DEBUG) {
     setFortitude: v => { fortOverride = (v == null || v === '') ? null : +v; return fortOverride; }, // applies from the next run (debug only)
     tiers: () => tierDebug(), tierOdds: t => tierOdds(t), tierOddsAt: L => tierOddsAt(L), luckStep: n => luckStep(n), // 0.19b4
     ch19: () => ch19Debug(), // 0.19d
-    bf19: () => buff19d2Debug() // 0.19d2
+    bf19: () => buff19d2Debug(), // 0.19d2
+    ev19e: () => ev19eDebug() // 0.19e
   };
   if (DEBUG_DPS) setTimeout(() => { try { labOpen(); } catch (e) {} }, 50);
 }
