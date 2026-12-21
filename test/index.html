@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0c1410">
-<title>Last Stand — Prototype 0.19e</title>
+<title>Last Stand — Prototype 0.19e2</title>
 <style>
 :root{
   --bg:#0c1410;--panel:#1a2a20;--gold:#e8c56a;--ink:#f3efe0;--muted:#a8b5a0;
@@ -142,7 +142,12 @@ body.playing #atkHud{display:flex}
 .mln{width:2px;height:6px;background:#4b5a44}
 .mfork{display:flex;align-items:center;gap:1px}.mor{font-size:9px;color:#8a9a7a;width:12px}
 .mnode.mside{width:42px;height:42px;font-size:19px}.mnode.mside.act{background:#3d5a2e;border-color:#ffd86a;box-shadow:0 0 10px #e8c56a77}
-.mnode.mside.off{background:#1e2a1a;opacity:.62;box-shadow:none}.mast2 .mlab{max-width:100%;margin-top:2px}
+.mnode.mside.off{background:#1e2a1a;opacity:.62;box-shadow:none}
+/* 0.19e2: owned-but-inactive side vs unowned (needs its own purchase) side */
+.mnode.mside.off.own2{background:#2c4222;border-color:#b8a85a;opacity:.88;box-shadow:none}
+.mnode.mside.off.unown2{background:#1a241c;border:2px dashed #7a6a4a;opacity:.8;box-shadow:none}
+.mnode.mside.unown2.poor2{border-color:#6a5a3a}
+.mbadge.cost2{border-color:#c8a85a;color:#ffe9a8}.mbadge.own2b{border-color:#8aa86a;color:#d8f0b8}.mast2 .mlab{max-width:100%;margin-top:2px}
 .mast2 .mhead h2{font-size:19px}.mast2 .mtabs{margin-top:4px}.mast2 .mtabs button{min-height:34px;padding:2px}.mast2 .mslot{margin-top:4px}
 .mast2 .mgrid{margin-top:3px;gap:2px}.mast2 .mbt{height:18px;line-height:18px}.mast2 .mnode.mside{width:38px;height:38px;font-size:17px}
 .mast2 .mnode.cap{width:46px;height:46px;font-size:21px;border-radius:13px}.mast2 .msheet{margin-top:5px;padding-top:6px;padding-bottom:6px}
@@ -401,7 +406,7 @@ body.bagging #dpsMeter{pointer-events:none}
 <div id="overlay">
   <div class="panel menu-tight" id="panel">
     <h1>LAST STAND</h1>
-    <div class="small">A RuneScape-flavored horde survivor · Prototype 0.19e</div><!-- 0.13b: bag tooltips + pause-bag, food is passive gear, late hits have a small floor so trash is never zero-threat. 0.13a: long-haul foundations (freeze fix, orb/chest caps, trash scale after 5:00, gold rounding). 0.12c: unique unequip + item-chest banner; 0.12b: after a dragon kill, death is resolved before a level-up or bag sheet so the run can actually end and a new run can start. 0.12a: live DPS meter, hitsplats, goal text, minimap, clearer spell shapes. 0.11e: level-up cards that copied a generic stat were reworked; picker skips same-stat pairs and used one-shot cards. 0.11d: thrall HP scales with run time; 0.11c: Penance horn; 0.11b: synth SFX; 0.11a: new classes; 0.10a: items + 5-slot bag -->
+    <div class="small">A RuneScape-flavored horde survivor · Prototype 0.19e2</div><!-- 0.13b: bag tooltips + pause-bag, food is passive gear, late hits have a small floor so trash is never zero-threat. 0.13a: long-haul foundations (freeze fix, orb/chest caps, trash scale after 5:00, gold rounding). 0.12c: unique unequip + item-chest banner; 0.12b: after a dragon kill, death is resolved before a level-up or bag sheet so the run can actually end and a new run can start. 0.12a: live DPS meter, hitsplats, goal text, minimap, clearer spell shapes. 0.11e: level-up cards that copied a generic stat were reworked; picker skips same-stat pairs and used one-shot cards. 0.11d: thrall HP scales with run time; 0.11c: Penance horn; 0.11b: synth SFX; 0.11a: new classes; 0.10a: items + 5-slot bag -->
     <p>Beyond the old frontier, the dead are stirring. Survive, gather XP, and extract at the shrine after the first dragon. Death keeps half your coins.</p>
     <p><b>Move</b> left side / WASD · <b>Combat</b> auto · <b>Dash</b> Space · <b>Special</b> on cooldown.</p>
     <!-- 0.9c: class dropdown (keeps Shop/Training/Mastery on-screen on small phones) -->
@@ -460,6 +465,7 @@ const DEBUG = LS_Q.get('debug') === '1';
 const DEBUG_DPS = DEBUG && LS_Q.get('dps') === '1';
 // 0.18a save versioning (declared here because the save is loaded before the SAVE section runs)
 const EVENTS19E = true; // 0.19e top-level off-switch
+const TREE_BUY_SIDES = true; // 0.19e2 top-level off-switch (false = plays identically to 0.19e)
 const SAVE_VERSION = 4; // first versioned save; 0.17b and older saves have no saveV and migrate losslessly
 const SAVE_CORRUPT_KEY = 'laststand_save_corrupt_backup';
 const SAVE_KEY = 'laststand_save_v4', SAVE_KEY_ALT = 'laststand_save_v4'; // 0.19a: fresh start on a new key (Hatch t134u: no carry-over); 0.18d/0.18c2 saves (v3) are left untouched
@@ -2262,6 +2268,15 @@ function migrateSave(s) {
     if (bump) { refund += own.reduce((a, id) => a + NODE[id].cost, 0); s.tree[k] = { own: [], side: {}, cap: null }; continue; }
     const side = {}; for (const id of own) if (NODE[id].sides) side[id] = (t.side && t.side[id] === 'b') ? 'b' : 'a';
     s.tree[k] = { own, side, cap: (t.cap && own.includes(t.cap) && NODE[t.cap].cap) ? t.cap : null };
+    if (typeof TREE_BUY_SIDES !== 'undefined' && TREE_BUY_SIDES) { // 0.19e2: owned sides per fork tier; legacy = only the equipped side (zero loss)
+      const so = {}, raw = (t.sidesOwn && typeof t.sidesOwn === 'object' && !Array.isArray(t.sidesOwn)) ? t.sidesOwn : {};
+      for (const id of own) if (NODE[id].sides) {
+        const a = Array.isArray(raw[id]) ? ['a', 'b'].filter(x => raw[id].includes(x)) : [];
+        if (!a.includes(side[id])) a.push(side[id]); // legacy / missing / equipped-but-unlisted -> equipped side is owned
+        so[id] = ['a', 'b'].filter(x => a.includes(x));
+      }
+      s.tree[k].sidesOwn = so;
+    }
   }
   if (bump) { s.renown += refund; s.treeRefund = refund; } // a toast tells the player once the menu is up
   s.treeV = TREE_V;
@@ -2963,7 +2978,10 @@ function applyMastery(k) {
   p._dmgBase = p.dmgTaken;
   p.hp = p.maxHp;
 }
-function treeSpent(cls) { return save.tree[cls].own.reduce((a, id) => a + (NODE[id] ? NODE[id].cost : 0), 0); }
+function treeSpent(cls) { return save.tree[cls].own.reduce((a, id) => a + (NODE[id] ? NODE[id].cost * ((typeof TREE_BUY_SIDES !== 'undefined' && TREE_BUY_SIDES) ? sidesPaid19e2(save.tree[cls], id) : 1) : 0), 0); }
+// 0.19e2 helpers: how many sides of a fork tier are paid for (capstones / v1 nodes = 1), and is side k owned.
+function sidesPaid19e2(t, id) { if (!NODE[id] || !NODE[id].sides) return 1; const a = t && t.sidesOwn && t.sidesOwn[id]; return Array.isArray(a) ? Math.max(1, ['a', 'b'].filter(x => a.includes(x)).length) : 1; }
+function sideOwned19e2(t, id, k) { if (!t || !t.own.includes(id)) return false; const a = t.sidesOwn && t.sidesOwn[id]; return Array.isArray(a) ? a.includes(k) : sideOf(t, id) === k; }
 function nodeState(n) {
   const t = save.tree[n.cls];
   if (t.own.includes(n.id)) return 'own';
@@ -2973,12 +2991,22 @@ function nodeState(n) {
   if (save.renown < n.cost) return 'poor';
   return 'buy';
 }
+function buySide(id, side) { return buyNode(id, side); } // 0.19e2 alias
 function buyNode(id, side) { // 0.19b2: side 'a'|'b' for a fork tier (default a)
   const n = NODE[id];
+  if (typeof TREE_BUY_SIDES !== 'undefined' && TREE_BUY_SIDES && n && n.sides && save.tree[n.cls] && save.tree[n.cls].own.includes(id)) { // 0.19e2: buy the other side separately
+    const t = save.tree[n.cls];
+    if (playing || (side !== 'a' && side !== 'b') || sideOwned19e2(t, id, side) || save.renown < n.cost) return false;
+    save.renown -= n.cost;
+    if (!t.sidesOwn) t.sidesOwn = {}; t.sidesOwn[id] = ['a', 'b'].filter(x => x === side || sideOwned19e2(t, id, x));
+    if (!t.side) t.side = {}; t.side[id] = side; // equip the newly bought side
+    persist(); return true;
+  }
   if (!n || nodeState(n) !== 'buy') return false;
   save.renown -= n.cost;
   save.tree[n.cls].own.push(id);
-  if (n.sides) { const t = save.tree[n.cls]; if (!t.side) t.side = {}; t.side[id] = side === 'b' ? 'b' : (side === 'a' ? 'a' : sideOf(t, id)); } // 0.19b2
+  if (n.sides) { const t = save.tree[n.cls]; if (!t.side) t.side = {}; t.side[id] = side === 'b' ? 'b' : (side === 'a' ? 'a' : sideOf(t, id)); // 0.19b2
+    if (typeof TREE_BUY_SIDES !== 'undefined' && TREE_BUY_SIDES) { if (!t.sidesOwn) t.sidesOwn = {}; t.sidesOwn[id] = [t.side[id]]; } } // 0.19e2: only the bought side is owned
   if (n.cap && !save.tree[n.cls].cap) save.tree[n.cls].cap = id; // first capstone equips itself
   persist();
   return true;
@@ -2995,12 +3023,14 @@ function setSide(id, k) {
   const n = NODE[id];
   if (playing || !n || !n.sides || (k !== 'a' && k !== 'b') || !save.tree[n.cls].own.includes(id)) return false;
   const t = save.tree[n.cls]; if (!t.side) t.side = {}; if (sideOf(t, id) === k) return true;
+  if (typeof TREE_BUY_SIDES !== 'undefined' && TREE_BUY_SIDES && !sideOwned19e2(t, id, k)) return false; // 0.19e2: unowned side must be bought first
   t.side[id] = k; persist(); return true;
 }
 function respecTree(cls) { // free: refunds 100% of the renown spent in this class's tree
   const r = treeSpent(cls);
   save.renown += r;
   save.tree[cls] = { own: [], side: {}, cap: null };
+  if (typeof TREE_BUY_SIDES !== 'undefined' && TREE_BUY_SIDES) save.tree[cls].sidesOwn = {}; // 0.19e2
   persist();
   return r;
 }
@@ -3088,7 +3118,7 @@ function masteryV2(cls, sel) {
   let h = '<div class="mast mast2"><div class="mhead"><h2>MASTERY</h2><span class="ren" id="mren">✦ ' + save.renown + ' renown</span></div>';
   h += '<div class="mtabs">' + Object.keys(TREES).filter(k => classVisible(k) || k === cls).map(k => '<button type="button" data-t="' + k + '"' + (k === cls ? ' class="on"' : '') + '>' +
     TREES[k].icon + ' ' + TREES[k].name + '<small>' + TREES[k].skill + ' ' + sLvl(k) + '</small></button>').join('') + '</div>';
-  h += '<div class="mslot">★ Capstone: <b>' + (capN ? capN.icon + ' ' + capN.name : 'empty') + '</b> · equip 1 of 3 · sides: free swap</div>';
+  h += '<div class="mslot">★ Capstone: <b>' + (capN ? capN.icon + ' ' + capN.name : 'empty') + '</b> · equip 1 of 3 · ' + ((typeof TREE_BUY_SIDES !== 'undefined' && TREE_BUY_SIDES) ? 'each side bought separately' : 'sides: free swap') + '</div>';
   h += '<div class="mgrid">' + T.branches.map(br => '<div class="mcol"><div class="mbt">' + br.icon + ' ' + br.name + '</div>' +
     br.nodes.map((nd, tier) => {
       const n = NODE[nd[0]], st = nodeState(n), own = st === 'own';
@@ -3097,6 +3127,13 @@ function masteryV2(cls, sel) {
       if (n.cap) return line + '<button type="button" class="mnode cap ' + st + (n.id === sel ? ' sel' : '') + (t.cap === n.id ? ' eq' : '') + '" data-n="' + n.id + '" aria-label="' + n.name + '">' +
         (st === 'lock' || st === 'next' ? '🔒' : n.icon) + '<span class="mbadge">' + (own ? (t.cap === n.id ? '★' : '✓') : badge) + '</span></button><div class="mlab">' + n.name + '</div>';
       const on = sideOf(t, n.id);
+      if (typeof TREE_BUY_SIDES !== 'undefined' && TREE_BUY_SIDES) return line + '<div class="mfork">' + n.sides.map(S => { // 0.19e2 per-side badges
+        const so = own && sideOwned19e2(t, n.id, S.k), act = so && S.k === on;
+        const cls2 = own ? (act ? 'own act' : so ? 'own off own2' : 'off unown2' + (save.renown < n.cost ? ' poor2' : '')) : st;
+        const bg = own ? (act ? '✓' : so ? '✓' : n.cost) : (S.k === 'a' ? badge : null);
+        return '<button type="button" class="mnode mside ' + cls2 + (S.id === sel ? ' sel' : '') + '" data-n="' + S.id + '" data-side="' + (own ? (act ? 'active' : so ? 'owned' : 'unowned') : st) + '" aria-label="' + S.name + '">' +
+          (st === 'lock' || st === 'next' ? '🔒' : S.icon) + (bg !== null ? '<span class="mbadge' + (own && !so ? ' cost2' : own && so && !act ? ' own2b' : '') + '">' + bg + '</span>' : '') + '</button>';
+      }).join('<span class="mor">or</span>') + '</div><div class="mlab">' + (own ? SIDE[n.id + on].name : 'Tier ' + (tier ? 'II' : 'I') + ': pick 1') + '</div>';
       return line + '<div class="mfork">' + n.sides.map(S => '<button type="button" class="mnode mside ' + st + (own && S.k === on ? ' act' : '') + (own && S.k !== on ? ' off' : '') + (S.id === sel ? ' sel' : '') +
         '" data-n="' + S.id + '" aria-label="' + S.name + '">' + (st === 'lock' || st === 'next' ? '🔒' : S.icon) + (S.k === 'a' ? '<span class="mbadge">' + badge + '</span>' : '') + '</button>').join('<span class="mor">or</span>') +
         '</div><div class="mlab">' + (own ? SIDE[n.id + on].name : 'Tier ' + (tier ? 'II' : 'I') + ': pick 1') + '</div>';
@@ -3106,12 +3143,15 @@ function masteryV2(cls, sel) {
   let btn = '', why = '';
   if (s === 'buy') btn = '<button type="button" id="mbuy">BUY · ' + n.cost + ' renown</button>';
   else if (s === 'own' && n.cap) btn = '<button type="button" id="mbuy">' + (t.cap === n.id ? 'UNEQUIP' : 'EQUIP') + '</button>';
-  else if (s === 'own' && S && sideOf(t, n.id) !== S.k) { btn = '<button type="button" id="mbuy">USE THIS SIDE · free</button>'; why = 'Switching sides is free between runs.'; }
+  else if (s === 'own' && S && typeof TREE_BUY_SIDES !== 'undefined' && TREE_BUY_SIDES && !sideOwned19e2(t, n.id, S.k)) { // 0.19e2: unowned side
+    if (save.renown >= n.cost) { btn = '<button type="button" id="mbuy">BUY · ' + n.cost + ' renown</button>'; why = 'Not owned yet. Buy this side separately; you can own both and equip 1 between runs.'; }
+    else { btn = '<button type="button" id="mbuy" disabled>Need ' + n.cost + ' renown</button>'; why = 'Not owned yet. You have ' + save.renown + '. Earn renown by surviving, killing and slaying bosses.'; } }
+  else if (s === 'own' && S && sideOf(t, n.id) !== S.k) { btn = '<button type="button" id="mbuy">USE THIS SIDE · free</button>'; why = (typeof TREE_BUY_SIDES !== 'undefined' && TREE_BUY_SIDES) ? 'Owned. Switching between owned sides is free between runs.' : 'Switching sides is free between runs.'; }
   else {
     btn = '<button type="button" id="mbuy" disabled>' + (s === 'own' ? 'ACTIVE ✓' : s === 'lock' ? 'Needs ' + T.skill + ' ' + n.gate : s === 'next' ? 'Locked' : 'Need ' + n.cost + ' renown') + '</button>';
-    why = s === 'own' ? 'Active in every ' + T.name + ' run.' + (S ? ' The other side is free to pick between runs.' : '') : s === 'lock' ? 'Your ' + T.skill + ' level is ' + lv + '.'
+    why = s === 'own' ? 'Active in every ' + T.name + ' run.' + (S ? ((typeof TREE_BUY_SIDES !== 'undefined' && TREE_BUY_SIDES) ? (sideOwned19e2(t, n.id, S.k === 'a' ? 'b' : 'a') ? ' The other side is owned too: swap freely between runs.' : ' The other side costs ' + n.cost + ' renown to buy.') : ' The other side is free to pick between runs.') : '') : s === 'lock' ? 'Your ' + T.skill + ' level is ' + lv + '.'
       : s === 'next' ? 'Buy tier ' + (n.tier === 1 ? 'I' : 'II') + ' of ' + n.br.name + ' first.' : 'You have ' + save.renown + '. Earn renown by surviving, killing and slaying bosses.';
-    if (s !== 'own' && S) why += ' Buying unlocks both sides; you use one at a time.';
+    if (s !== 'own' && S) why += (typeof TREE_BUY_SIDES !== 'undefined' && TREE_BUY_SIDES) ? ' Buying unlocks only this side; the other side can be bought separately.' : ' Buying unlocks both sides; you use one at a time.';
   }
   h += '<div class="msheet" id="msheet"><div class="t">' + it.icon + ' ' + it.name + '</div><div class="m">' + n.br.icon + ' ' + n.br.name + ' · ' + tierTxt +
     ' · ' + n.cost + ' renown · ' + T.skill + ' ' + n.gate + '+</div><div class="d">' + it.desc + '</div>' +
@@ -3127,6 +3167,7 @@ function masteryV2(cls, sel) {
   $('mbuy').onclick = () => {
     if (s === 'buy' && buyNode(n.id, S ? S.k : undefined)) { sfx('level'); toast(it.icon + ' ' + it.name + ' learned'); }
     else if (s === 'own' && n.cap) equipCap(n.id);
+    else if (typeof TREE_BUY_SIDES !== 'undefined' && TREE_BUY_SIDES && s === 'own' && S && !sideOwned19e2(t, n.id, S.k)) { if (buyNode(n.id, S.k)) { sfx('level'); toast(it.icon + ' ' + it.name + ' learned'); } }
     else if (s === 'own' && S && setSide(n.id, S.k)) toast(it.icon + ' ' + it.name + ' active');
     mastery(cls, sel);
   };
@@ -9430,6 +9471,7 @@ function treeTick(dt) {
   if (M.tDecoy) { player.decoyT = (player.decoyT || 0) - dt; if (player.decoyT <= 0) { const z = atkZones.find(q => q.zk === 'cannon' && q.life > 0); if (z) { decoys.push({ x: z.x, y: z.y, life: 1, r: 16, quiet: true, reach: 140 }); player.decoyT = 8; behN('decoy'); } else player.decoyT = 0.5; } }
 }
 function treeDebug(cls) { cls = cls || (player && player.style) || 'melee'; const t = save.tree[cls]; return { v: TREE_V, own: t.own.slice(), side: Object.assign({}, t.side || {}), cap: t.cap,
+  ...((typeof TREE_BUY_SIDES !== 'undefined' && TREE_BUY_SIDES) ? { sidesOwn: JSON.parse(JSON.stringify(t.sidesOwn || {})), spent: treeSpent(cls), buySides: true } : {}), // 0.19e2
   m: player && player.m ? Object.keys(player.m).filter(k => player.m[k]) : [], beh: player && player.behN ? Object.assign({}, player.behN) : {} }; }
 
 /* ========== 0.19b1 RUN PASSIVES, BATCH 1 (pitch-0.19b.md §2B; data table + hooks, fail-safe) ========== */
