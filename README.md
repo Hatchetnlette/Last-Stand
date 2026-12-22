@@ -33,6 +33,7 @@ Test link: 0.19a2 (discarded items deleted instantly)
 0.19d2 on test (`test/index.html`): timed 30s buffs removed from timed and royal chests; buffs now spawn on the map halfway between chests, skipping every other gap, starting after Chest #1 around 3:15, max 2 waiting, violet disc with icon and smaller violet off-screen pointer.
 0.19e on test (`test/index.html`): RuneScape-inspired in-run events — Fallen Star, Wilderness Obelisk, no-wipe Penance Horn Option A — plus Start-menu Timed chests On/Off toggle.
 Prototype 0.19e2 on test (`test/index.html` / https://hatchetnlette.github.io/Last-Stand/test/): each skill tree fork side requires its own renown purchase — own both sides, equip 1 between runs, 100% full refund on Reset tree, zero-loss save migration — plus all 0.19e RuneScape-inspired events and Timed chests toggle.
+Prototype 0.19e3 on test (`test/index.html` / https://hatchetnlette.github.io/Last-Stand/test/): Barbarian Fury Option A drawback rework — all outside healing (passive regen, food gear, lobsters, potions, Consecrated ground, Phoenix) is halved once with zero double-halving while Fury's own under-30% on-hit leech stays full 2 HP, stale chest wording removed — plus all 0.19e2 separate fork-side purchases and 0.19e RuneScape-inspired events.
 Last checked: 2026-11-06 14:08 America/Chicago
 
-Play it at https://hatchetnlette.github.io/Last-Stand/
+Play it at https://hatchetnlette.github.io/Last-Stand/ (main link `index.html`: Prototype 0.18c2)
