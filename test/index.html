@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0c1410">
-<title>Last Stand — Prototype 0.19e2</title>
+<title>Last Stand — Prototype 0.19e3</title>
 <style>
 :root{
   --bg:#0c1410;--panel:#1a2a20;--gold:#e8c56a;--ink:#f3efe0;--muted:#a8b5a0;
@@ -406,7 +406,7 @@ body.bagging #dpsMeter{pointer-events:none}
 <div id="overlay">
   <div class="panel menu-tight" id="panel">
     <h1>LAST STAND</h1>
-    <div class="small">A RuneScape-flavored horde survivor · Prototype 0.19e2</div><!-- 0.13b: bag tooltips + pause-bag, food is passive gear, late hits have a small floor so trash is never zero-threat. 0.13a: long-haul foundations (freeze fix, orb/chest caps, trash scale after 5:00, gold rounding). 0.12c: unique unequip + item-chest banner; 0.12b: after a dragon kill, death is resolved before a level-up or bag sheet so the run can actually end and a new run can start. 0.12a: live DPS meter, hitsplats, goal text, minimap, clearer spell shapes. 0.11e: level-up cards that copied a generic stat were reworked; picker skips same-stat pairs and used one-shot cards. 0.11d: thrall HP scales with run time; 0.11c: Penance horn; 0.11b: synth SFX; 0.11a: new classes; 0.10a: items + 5-slot bag -->
+    <div class="small">A RuneScape-flavored horde survivor · Prototype 0.19e3</div><!-- 0.13b: bag tooltips + pause-bag, food is passive gear, late hits have a small floor so trash is never zero-threat. 0.13a: long-haul foundations (freeze fix, orb/chest caps, trash scale after 5:00, gold rounding). 0.12c: unique unequip + item-chest banner; 0.12b: after a dragon kill, death is resolved before a level-up or bag sheet so the run can actually end and a new run can start. 0.12a: live DPS meter, hitsplats, goal text, minimap, clearer spell shapes. 0.11e: level-up cards that copied a generic stat were reworked; picker skips same-stat pairs and used one-shot cards. 0.11d: thrall HP scales with run time; 0.11c: Penance horn; 0.11b: synth SFX; 0.11a: new classes; 0.10a: items + 5-slot bag -->
     <p>Beyond the old frontier, the dead are stirring. Survive, gather XP, and extract at the shrine after the first dragon. Death keeps half your coins.</p>
     <p><b>Move</b> left side / WASD · <b>Combat</b> auto · <b>Dash</b> Space · <b>Special</b> on cooldown.</p>
     <!-- 0.9c: class dropdown (keeps Shop/Training/Mastery on-screen on small phones) -->
@@ -466,6 +466,7 @@ const DEBUG_DPS = DEBUG && LS_Q.get('dps') === '1';
 // 0.18a save versioning (declared here because the save is loaded before the SAVE section runs)
 const EVENTS19E = true; // 0.19e top-level off-switch
 const TREE_BUY_SIDES = true; // 0.19e2 top-level off-switch (false = plays identically to 0.19e)
+const FURY19E3 = true; // 0.19e3 top-level off-switch (false = plays identically to 0.19e2)
 const SAVE_VERSION = 4; // first versioned save; 0.17b and older saves have no saveV and migrate losslessly
 const SAVE_CORRUPT_KEY = 'laststand_save_corrupt_backup';
 const SAVE_KEY = 'laststand_save_v4', SAVE_KEY_ALT = 'laststand_save_v4'; // 0.19a: fresh start on a new key (Hatch t134u: no carry-over); 0.18d/0.18c2 saves (v3) are left untouched
@@ -1916,7 +1917,7 @@ const TREES_V2 = {
                           { name: 'Iron hide', icon: '🦺', hook: 'guard1', num: true, desc: '+5% armour.', apply: p => p.armor = Math.min(armorCap(), p.armor + 0.05) }),
       treeFork('me_ftw2', { name: 'Keep rolling', icon: '🛞', hook: 'tRoll', desc: 'Momentum max 5 → 6 stacks, and stacks drain half as fast when you stop.' },
                           { name: 'Bloodthirst', icon: '🩸', hook: 'zerk2', desc: 'Regenerate 0.5 HP per second while moving (shares the regen cap).', apply: p => p.khMove = (p.khMove || 0) + 2 }),
-      treeCap('me_ftwC', 'Barbarian Fury', '🔥', 'Damage +1% per 2% HP missing (up to +45%). Below 30% HP every hit heals 2 HP (heal budget) and you attack 20% faster.', 'zerkC', 'Healing from lobsters, chests and the Phoenix is halved.')] }
+      treeCap('me_ftwC', 'Barbarian Fury', '🔥', 'Damage +1% per 2% HP missing (up to +45%). Below 30% HP every hit heals 2 HP (heal budget) and you attack 20% faster.', 'zerkC', 'All other healing (regen, food gear, lobsters, and Phoenix) is halved.')] }
   ] },
   ranged: { name: 'Ranged', icon: '🏹', skill: 'Ranged', v2: true, branches: [
     { id: 'ra_sig', kind: 'sig', name: 'Cannoneer', icon: '💣', blurb: 'The Multicannon plays differently.', nodes: [
@@ -2446,7 +2447,7 @@ function killHealNow(raw) { return raw > STAT_CAPS.killHeal.knee ? capStat('kill
 // 0.19b2 (Hatch): health-per-kill cards and tree nodes (p.kh) are regen now: 1 point = KH_REGEN HP/s (Bloodlust +6 -> 1.5 HP/s).
 // Bloodthirst (p.khMove) counts only while moving. One cap on worn regen + this: full to the knee, then half speed to the max.
 const KH_REGEN = 0.25;
-function regenRaw(noMove) { if (!player) return 0; return healAmt(player.itemRegen || 0) + KH_REGEN * ((player.kh || 0) + (!noMove && player.moving ? (player.khMove || 0) : 0)); }
+function regenRaw(noMove) { if (!player) return 0; return healAmt(player.itemRegen || 0) + (typeof furyOutside19e3 === 'function' ? furyOutside19e3(1) : 1) * KH_REGEN * ((player.kh || 0) + (!noMove && player.moving ? (player.khMove || 0) : 0)); } // 0.19e3
 function regenNow() { const r = regenRaw(); return r > STAT_CAPS.regen.knee ? capStat('regen', r) : r; }
 function coinCardRaw() { return Math.max(0, (Number(player.coinBonus) || 0) - (Number(player.coinShop) || 0)); }
 function coinBonusNow() { const c = coinCardRaw(); return (Number(player.coinShop) || 0) + (c > STAT_CAPS.coinCard.knee ? capStat('coinCard', c) : c); }
@@ -2484,6 +2485,10 @@ function capInit(p) { // end of start(): remember the run-start values the caps 
   capsBitAt = null; for (const k in capsHits) delete capsHits[k];
 }
 function healAmt(n) { return n * (player.healMul || 1); } // 0.8b Barbarian Fury halves food heals
+// 0.19e3 (Option A): with Barbarian Fury, ALL outside healing is halved. Paths that already pass through healAmt() (or the Phoenix healMul check)
+// are halved there already, so this gate skips them (no double-halving). Barbarian Fury's own under-30% on-hit leech is tagged 'fury' and stays full.
+function fury19e3On() { return typeof FURY19E3 !== 'undefined' && FURY19E3 && !!player && !!player.m && !!player.m.zerkC; }
+function furyOutside19e3(n) { return fury19e3On() ? n * 0.5 : n; } // for heals that bypass healP() and never used healAmt (potions)
 /* ========== 0.18b: HEALTH RULES — one budget for every in-run heal ========== */
 // R1 One gate: every in-run heal (kill-heal, lifesteal, prayer/ward, specials, food passives, item regen, thralls...) goes through healP().
 //    One-off level-up card heals (Mending's +10, eating a Lobster card) are rewards, not sustain, and are not gated.
@@ -2522,8 +2527,9 @@ function healTick(dt) {
   if (!rootHinted && rootK() >= 0.5 && player.hp < player.maxHp) { rootHinted = true; try { toast('⚠ Rooted: standing still weakens your healing. Keep moving!'); } catch (e) {} }
 }
 // n = heal amount (after healAmt where the old code used it); over = allowed overheal above max HP (brew)
-function healP(n, src, over) {
+function healP(n, src, over, pre) { // 0.19e3: pre = true when n already went through healAmt()
   if (!player || !(n > 0) || !(player.hp > 0)) return 0;
+  if (!pre && src !== 'fury' && fury19e3On()) n *= 0.5; // 0.19e3 Barbarian Fury: outside healing halved once
   const room = player.maxHp + (over || 0) - player.hp;
   if (room <= 0) return 0;
   let a = Math.min(n, room);
@@ -3782,7 +3788,7 @@ function hurt(e, d, isCrit, dot, src) { // 0.8a: dot = burn tick / Retribution (
     streak++;
     streakTimer = 2.8;
     if (typeof onEnemyKilled === 'function') onEnemyKilled(e);
-    if (player.itemKh) healP(killHealNow(healAmt(player.itemKh)), 'kill'); // 0.19b2: only worn kill heal (Shark) heals on kill; card/tree kill heal (p.kh) is regen now
+    if (player.itemKh) healP(killHealNow(healAmt(player.itemKh)), 'kill', 0, true); // 0.19b2: only worn kill heal (Shark) heals on kill; card/tree kill heal (p.kh) is regen now
     if (player.m.tShatter && e.bindT > elapsed && !e.shat) treeShatter(e); // 0.19b2 Shatter
     if (e.burn > 0 && M.pyro4) { // 0.8a Wildfire
       let best = null, bd = 70;
@@ -3975,7 +3981,7 @@ function attack() {
     if (spike && ti === 0 && e.hp > 0 && (e.elite || e.boss || e.kind === 2)) { e.bleed = 2; e.bleedDps = wDmg() * 0.10; e.bleedTick = 0.5; }
     if (M.net2 && e.hp > 0) e.chill = Math.max(e.chill || 0, 0.5);
     if (player.itemChill && e.hp > 0) e.chill = Math.max(e.chill || 0, player.itemChill);
-    if (M.zerkC && player.hp / player.maxHp < 0.3) healP(2, 'onhit');
+    if (M.zerkC && player.hp / player.maxHp < 0.3) healP(2, (typeof FURY19E3 !== 'undefined' && FURY19E3) ? 'fury' : 'onhit'); // 0.19e3: own leech not halved
 
     // 0.11a on-hit class effects (primary target only unless noted)
     if (ti === 0 && player.style === 'thief') {
@@ -4347,7 +4353,7 @@ function holyBolt() {
   const M = player.m || {};
   const n = M.holy4 ? 5 : 3;
   const heal = M.holy2 ? 32 : 20;
-  healP(healAmt(heal), 'special', player.brewOver || 0);
+  healP(healAmt(heal), 'special', player.brewOver || 0, true);
   healSplat(healAmt(heal));
   const t = enemies.filter(e => e.hp > 0).sort((a, b) => dist(a, player) - dist(b, player)).slice(0, n);
   const myRun = runId;
@@ -4381,7 +4387,7 @@ function spawnLog(x, y, r, life) {
   woodLogs.push({ x: px, y: py, r: r || 22, life: (life || 6) + (player.logLifeCard || 0), splinterCd: 0 });
   if (woodLogs.length > 6) woodLogs.shift();
   if (player.m && player.m.forestC) {
-    healP(healAmt(8), 'log');
+    healP(healAmt(8), 'log', 0, true);
     healSplat(8);
   }
 }
@@ -5369,15 +5375,17 @@ function useBagItem(i) {
   if (d.pot === 'atk') {
     player.potAtk = d.dur; player.potAtkMul = d.mul;
   } else if (d.pot === 'restore') {
+    const rsB = player.hp; // 0.19e3
     player.hp = Math.min(player.maxHp + (player.brewOver || 0), player.hp + 30);
+    const rs30 = (typeof furyOutside19e3 === 'function' && furyOutside19e3(1) !== 1) ? (player.hp - rsB) * 0.5 : player.hp - rsB; if (rs30 !== player.hp - rsB) player.hp = rsB + rs30; // 0.19e3 Barbarian Fury halves it
     player.specialCd = Math.max(0, (player.specialCd || 0) - 2);
-    healSplat(30);
+    healSplat((typeof furyOutside19e3 === 'function' && furyOutside19e3(1) !== 1) ? rs30 : 30);
     refillPray(20);
   } else if (d.pot === 'pray') {
     player.potPray = d.dur;
     refillPray(32);
   } else if (d.pot === 'brew') {
-    player.hp += 40;
+    player.hp += (typeof furyOutside19e3 === 'function') ? furyOutside19e3(40) : 40; // 0.19e3
     const over = Math.max(0, player.hp - player.maxHp);
     player.brewOver = Math.min(20, over);
     player.hp = Math.min(player.maxHp + 20, player.hp);
@@ -8945,7 +8953,7 @@ function evoFollowWard(D, dt) { // Ward of Saradomin: half-size ward on you whil
   player.evoWardT = D.tick; behN('follow');
   const dmg = Math.max(1, Math.round(atkDmg(D.mul[r], D.tick) * F.mul));
   for (const e of enemies) if (e.hp > 0 && !e.dead && Math.hypot(e.x - player.x, e.y - player.y) <= R + (e.r || 0) * 0.5) hurt(e, dmg, false, true, D.id);
-  if (player.hp > 0 && player.hp < player.maxHp) healP(healAmt(player.maxHp * D.heal[r] * F.heal), 'ward');
+  if (player.hp > 0 && player.hp < player.maxHp) healP(healAmt(player.maxHp * D.heal[r] * F.heal), 'ward', 0, true);
 }
 function evoIgniteStack(e, dps, B) { // Inferno Trail: trail burns stack (each stack adds stackK of the burn)
   if (!e || e.hp <= 0 || !(dps > 0)) return;
@@ -10002,7 +10010,7 @@ function updateZones(dt) {
     if (z.zk === 'ward' && player.hp > 0 && Math.hypot(player.x - z.x, player.y - z.y) < z.r) {
       if (player.moving) optCall('evolve', () => featAdd('wardMove', z.tick), 0); // 0.18d feat: time moving inside your ground
       const h = healAmt(player.maxHp * z.heal);
-      if (player.hp < player.maxHp) { healP(h, 'ward'); if (Math.random() < 0.3) healSplat(Math.max(1, Math.round(h)), player.x, player.y - 28); }
+      if (player.hp < player.maxHp) { healP(h, 'ward', 0, true); if (Math.random() < 0.3) healSplat(Math.max(1, Math.round(h)), player.x, player.y - 28); }
     }
   }
 }
@@ -10531,7 +10539,7 @@ function update(dt) {
     player.feastT -= dt;
     if (player.feastT <= 0) {
       player.feastT = 28;
-      healP(healAmt(22), 'food');
+      healP(healAmt(22), 'food', 0, true);
       player.meatT = 5; player.meatMul = 1.15;
       floats.push({ x: player.x, y: player.y - 28, text: '🦈 Feast!', life: 1.0, vy: -36, color: '#ffb070' });
     }
@@ -10605,7 +10613,7 @@ function update(dt) {
     }
     if (player.m && player.m.prot4 && player.hp > 0 && player.hp / player.maxHp < 0.15 && player.pray >= 20 && player.prayCd <= 0) {
       player.pray -= 20; player.prayCd = 20;
-      healP(healAmt(25), 'prayer');
+      healP(healAmt(25), 'prayer', 0, true);
       floats.push({ x: player.x, y: player.y - 28, text: '💖 Redemption', life: 0.9, vy: -36, color: '#ffb0c8' });
     }
     if (player.altar) {
@@ -10941,7 +10949,7 @@ function update(dt) {
     if (player._regenAcc >= 1) {
       const h = Math.floor(player._regenAcc);
       player._regenAcc -= h;
-      healP(h, 'regen', player.brewOver || 0);
+      healP(h, 'regen', player.brewOver || 0, true);
     }
   }
   if (player.potAtk > 0) player.potAtk = Math.max(0, player.potAtk - dt);
