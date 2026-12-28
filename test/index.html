@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0c1410">
-<title>Last Stand — Prototype 0.19e4</title>
+<title>Last Stand — Prototype 0.19e5</title>
 <style>
 :root{
   --bg:#0c1410;--panel:#1a2a20;--gold:#e8c56a;--ink:#f3efe0;--muted:#a8b5a0;
@@ -293,7 +293,11 @@ body.extracting #dashBtn,body.extracting #abilityBtn,body.extracting #pauseBtn,
 body.extracting #bagHud,body.extracting #bagTip{pointer-events:none}
 #stashRow{margin-top:8px;text-align:left}
 #stashRow .stashslots{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
-#stashRow .stashslot{flex:1;min-width:120px;background:#121c16;border:1px solid #4a5c48;border-radius:10px;padding:6px 8px;font-size:12px}
+#stashRow .stashslot{flex:1;min-width:120px;min-height:56px;background:#121c16;border:1px solid #4a5c48;border-radius:10px;padding:8px;font-size:12px;color:#f3efe0;text-align:left;margin:0;width:auto}
+#stashRow .stashslot.wear{border-color:#e8c56a;box-shadow:0 0 8px #e8c56a44}
+#stashRow .stashslot .wearhint{display:block;margin-top:3px;color:#e8c56a;font-weight:800;font-size:12px}
+#stashRow .stashunequip{width:100%;margin-top:6px;padding:8px 10px;min-height:44px;font-size:13px;background:#3d2a20;border-color:#b88a6a}
+.bagslot.takehome{border-color:#ffd24a;box-shadow:0 0 7px #ffd24a66}
 .coinmath{color:#ffd86a;font-weight:800;font-size:16px;line-height:1.35;margin:8px 0}
 @media(max-height:680px){
   .bagslot{width:36px;height:36px;font-size:16px}
@@ -399,15 +403,15 @@ body.bagging #dpsMeter{pointer-events:none}
 </div></div>
 <div id="extractKeep"><div class="sheet">
   <h2 id="extractKeepTitle">BRING ONE ITEM HOME</h2>
-  <p id="extractKeepLead">Pick one worn item for your Stash, or convert everything to coins.</p>
+  <p id="extractKeepLead">Pick one worn item for your Stash, or convert everything to coins. Take-home dragon drops go to the stash automatically.</p>
   <div class="slots" id="extractKeepSlots"></div>
   <button type="button" id="extractSkip">Skip — convert all to coins</button>
 </div></div>
 <div id="overlay">
   <div class="panel menu-tight" id="panel">
     <h1>LAST STAND</h1>
-    <div class="small">A RuneScape-flavored horde survivor · Prototype 0.19e4</div><!-- 0.13b: bag tooltips + pause-bag, food is passive gear, late hits have a small floor so trash is never zero-threat. 0.13a: long-haul foundations (freeze fix, orb/chest caps, trash scale after 5:00, gold rounding). 0.12c: unique unequip + item-chest banner; 0.12b: after a dragon kill, death is resolved before a level-up or bag sheet so the run can actually end and a new run can start. 0.12a: live DPS meter, hitsplats, goal text, minimap, clearer spell shapes. 0.11e: level-up cards that copied a generic stat were reworked; picker skips same-stat pairs and used one-shot cards. 0.11d: thrall HP scales with run time; 0.11c: Penance horn; 0.11b: synth SFX; 0.11a: new classes; 0.10a: items + 5-slot bag -->
-    <p>Beyond the old frontier, the dead are stirring. Survive, gather XP, and extract at the shrine after the first dragon. Death keeps half your coins.</p>
+    <div class="small">A RuneScape-flavored horde survivor · Prototype 0.19e5</div><!-- 0.19e5: dragon take-home uniques + wear one stash item at half strength. 0.19e4: shop Boots speed. 0.13b: bag tooltips + pause-bag, food is passive gear, late hits have a small floor so trash is never zero-threat. 0.13a: long-haul foundations (freeze fix, orb/chest caps, trash scale after 5:00, gold rounding). 0.12c: unique unequip + item-chest banner; 0.12b: after a dragon kill, death is resolved before a level-up or bag sheet so the run can actually end and a new run can start. 0.12a: live DPS meter, hitsplats, goal text, minimap, clearer spell shapes. 0.11e: level-up cards that copied a generic stat were reworked; picker skips same-stat pairs and used one-shot cards. 0.11d: thrall HP scales with run time; 0.11c: Penance horn; 0.11b: synth SFX; 0.11a: new classes; 0.10a: items + 5-slot bag -->
+    <p>Beyond the old frontier, the dead are stirring. Survive, gather XP, and extract at the shrine after the first dragon. Death keeps half your coins. Each dragon drops a marked take-home unique: wear it this run, lose it if you die, keep it in the stash if you extract.</p>
     <p><b>Move</b> left side / WASD · <b>Combat</b> auto · <b>Dash</b> Space · <b>Special</b> on cooldown.</p>
     <!-- 0.9c: class dropdown (keeps Shop/Training/Mastery on-screen on small phones) -->
     <div class="classpick">
@@ -850,7 +854,7 @@ let bagQueue = [];      // 0.10a: items waiting on a full bag
 let bagPending = [];    // 0.10a: items rolled from the chest being opened
 let bagTipIdx = -1;
 const BAG_SLOTS = 5;
-// 0.14a: Extraction Shrine after the first dragon; stash (view + pick, no in-run wear yet)
+// 0.14a: Extraction Shrine after the first dragon; stash (view + pick). 0.19e5: wear one stash item.
 const EXTRACT_CHANNEL = 3;
 const EXTRACT_SHRINE_R = 36;
 const EXTRACT_SHRINE_DIST = 200;
@@ -858,8 +862,15 @@ const EXTRACT_DEATH_KEEP = 0.5;
 const EXTRACT_MUL_PER = 0.20;
 const EXTRACT_RENOWN_PER = 5;
 const STASH_SLOTS = 2;
+const STASH_WEAR_SCALE = 0.5; // 0.19e5: kept stash items help the next run, but at half strength so skill still matters
+const TAKEHOME_POOL = {
+  melee:  ['abyssal_whip', 'granite_maul', 'fire_cape'],
+  ranged: ['dark_bow', 'crystal_bow', 'fire_cape'],
+  magic:  ['ancient_staff', 'fire_cape']
+};
 const BAG_SALVAGE = { common: 8, uncommon: 15, rare: 30, unique: 50 };
 let extractShrine = null, extractChannel = 0, extractSurged = false, extractPicking = false;
+let extractHomeKept = [], extractHomeBonus = 0; // 0.19e5
 // 0.5: timed power spikes, in seconds left (ticked with game time, so they pause with the game)
 let buffs = { dagger:0, recoil:0, glory:0, boots:0 };
 let phoenix = false;   // 0.5: Phoenix necklace held (saves you once)
@@ -1639,10 +1650,10 @@ function drawMinimap(force) {
   }
   if (BUFF19D2) { m.fillStyle = '#c08aff'; for (const b of mapBuffs) { const p = clampEdge(toX(b.x), toY(b.y), 5); m.beginPath(); m.arc(p.x, p.y, 2.6, 0, 7); m.fill(); } } // 0.19d2
   // ground items
-  m.fillStyle = '#8ecf7a';
   for (const g of groundItems) {
     const p = clampEdge(toX(g.x), toY(g.y), 3);
-    m.beginPath(); m.arc(p.x, p.y, 2, 0, 7); m.fill();
+    m.fillStyle = g.takeHome ? '#ffd24a' : '#8ecf7a';
+    m.beginPath(); m.arc(p.x, p.y, g.takeHome ? 3.2 : 2, 0, 7); m.fill();
   }
   // 0.13a: magnet pickups
   for (const mag of magnets) {
@@ -2300,7 +2311,8 @@ function migrateSave(s) {
     return { id, qty };
   });
   if (!Array.isArray(s.stashWear)) s.stashWear = [];
-  s.stashWear = s.stashWear.filter(slot => typeof slot === 'string').slice(0, STASH_SLOTS);
+  s.stashWear = s.stashWear.map(slot => (typeof slot === 'number' && isFinite(slot)) ? String(Math.floor(slot)) : slot)
+    .filter(slot => typeof slot === 'string' && /^[01]$/.test(slot)).slice(0, 1); // 0.19e5: one equipped stash slot
   if (s.found !== undefined) { // 0.18d: optional codex of evolutions / fusions ever made { evo:{id:n}, fus:{id:n} }
     const f = (s.found && typeof s.found === 'object' && !Array.isArray(s.found)) ? s.found : {}; s.found = { evo: {}, fus: {} };
     for (const k of ['evo', 'fus']) { const o = f[k]; if (o && typeof o === 'object' && !Array.isArray(o)) for (const id in o) if (/^[a-z0-9_]{1,40}$/.test(id) && cnt(o[id], 1e9) > 0) s.found[k][id] = cnt(o[id], 1e9); }
@@ -2843,6 +2855,7 @@ function start(k) {
   bf19Reset(); // 0.19d2: map buffs + their schedule
   ev19eReset(); // 0.19e: unified RuneScape-inspired events
   bag = []; groundItems = []; bagging = false; bagQueue = []; bagPending = []; bagTipIdx = -1;
+  if (typeof wearEquippedStashItem === 'function') wearEquippedStashItem(); // 0.19e5: one stash item, half strength
   player.lifeUsed = false; player.chewLock = 0; player.maulCd = 0;
   player.potAtk = 0; player.potPray = 0; player.potBrew = 0; player.potStam = 0; player.brewOver = 0;
   document.body.classList.remove('bagging');
@@ -4073,7 +4086,7 @@ function attack() {
   if (player.itemDarkbow && targets[0] && player.hitN % 6 === 0) {
     const t = targets[0];
     if (t.hp > 0) {
-      const extra = Math.round(player.damage * STY[player.style].dmg * (1 + (sLvl(player.style) - 1) * 0.045) * 0.70 * (player.itemDmg || 1));
+      const extra = Math.round(player.damage * STY[player.style].dmg * (1 + (sLvl(player.style) - 1) * 0.045) * 0.70 * (player.itemDarkbow || 1) * (player.itemDmg || 1));
       shots.push({ x: player.x, y: player.y, tx: t.x, ty: t.y, life: 0.14, col: '#c070ff', thick: 3.5, shape: 'ranged' });
       hurt(t, extra, false, false, 'items');
     }
@@ -5034,29 +5047,30 @@ function refreshItems() {
     if (d.set === 'dharok') st.dharok++;
     let scale = 1;
     if (d.slot === 'weapon' && d.cls && d.cls !== player.style) scale = 0.80;
-    st.armor += d.armor || 0;
-    st.dmg += (d.dmg || 0) * scale;
-    st.aspd += (d.aspd || 0) * scale;
-    st.range += d.range || 0;
-    st.magnet += d.magnet || 0;
-    if (d.wealth) st.wealth = Math.max(st.wealth, d.wealth);
-    if (d.glory) { st.gloryCoin = 0.15; st.gloryXp = 0.15; }
-    st.taken += d.taken || 0;
-    if (d.cd) st.cd *= d.cd;
-    st.blast += d.blast || 0;
-    st.net += d.net || 0;
-    if (d.pierce) st.pierce = d.pierce;
-    if (d.chill) st.chill = d.chill;
-    if (d.darkbow) st.darkbow = 1;
-    if (d.maul) st.maul = 1;
-    if (d.hp) st.hp += d.hp;
-    if (d.kh) st.kh += d.kh;
-    if (d.regen) st.regen += d.regen;
-    if (d.xp) st.xp += d.xp;
-    if (d.spd) st.spd += d.spd;
-    if (d.crit) st.crit = (st.crit || 0) + d.crit * scale;
-    if (d.pray) st.pray = (st.pray || 0) + d.pray;
-    if (d.sweep) st.sweep = (st.sweep || 0) + d.sweep;
+    const pwr = it.fromStash ? STASH_WEAR_SCALE : 1; // 0.19e5: stash wear is half strength
+    st.armor += (d.armor || 0) * pwr;
+    st.dmg += (d.dmg || 0) * scale * pwr;
+    st.aspd += (d.aspd || 0) * scale * pwr;
+    st.range += (d.range || 0) * pwr;
+    st.magnet += (d.magnet || 0) * pwr;
+    if (d.wealth) st.wealth = Math.max(st.wealth, d.wealth * pwr);
+    if (d.glory) { st.gloryCoin = 0.15 * pwr; st.gloryXp = 0.15 * pwr; }
+    st.taken += (d.taken || 0) * pwr;
+    if (d.cd) st.cd *= (1 - (1 - d.cd) * pwr);
+    st.blast += (d.blast || 0) * pwr;
+    st.net += (d.net || 0) * pwr;
+    if (d.pierce) st.pierce = Math.max(1, Math.round(d.pierce * pwr));
+    if (d.chill) st.chill = d.chill * pwr;
+    if (d.darkbow) st.darkbow = pwr;
+    if (d.maul) st.maul = pwr;
+    if (d.hp) st.hp += d.hp * pwr;
+    if (d.kh) st.kh += d.kh * pwr;
+    if (d.regen) st.regen += d.regen * pwr;
+    if (d.xp) st.xp += d.xp * pwr;
+    if (d.spd) st.spd += d.spd * pwr;
+    if (d.crit) st.crit = (st.crit || 0) + d.crit * scale * pwr;
+    if (d.pray) st.pray = (st.pray || 0) + d.pray * pwr;
+    if (d.sweep) st.sweep = (st.sweep || 0) + d.sweep * pwr;
     if (d.slot === 'weapon') st.unique = d;
   }
   if (st.dharok === 1) st.dmg += 0.04;
@@ -5102,16 +5116,19 @@ function refreshItems() {
     player.sweep = (player.sweep || 0) + (newSweep - (player._itemSweepApplied || 0));
     player._itemSweepApplied = newSweep;
   }
-  player.itemFireDur = st.unique && st.unique.id === 'tome_of_fire' ? 1.2 : 1;
-  player.itemThrallLife = (st.unique && st.unique.id === 'ancient_sceptre' ? (st.unique.thrallLife || 2) : 0) * (st.unique && st.unique.cls && st.unique.cls !== player.style ? 0.80 : 1);
+  const wornW = wornOf('weapon');
+  const stashW = wornW && wornW.fromStash ? STASH_WEAR_SCALE : 1;
+  player.itemFireDur = st.unique && st.unique.id === 'tome_of_fire' ? (1 + 0.2 * stashW) : 1;
+  player.itemThrallLife = (st.unique && st.unique.id === 'ancient_sceptre' ? (st.unique.thrallLife || 2) : 0) * (st.unique && st.unique.cls && st.unique.cls !== player.style ? 0.80 : 1) * stashW;
   player.itemTask = 0;
-  player.itemTrapLife = (st.unique && st.unique.id === 'magic_net' ? (st.unique.trapLife || 3) : 0) * (st.unique && st.unique.cls && st.unique.cls !== player.style ? 0.80 : 1);
+  player.itemTrapLife = (st.unique && st.unique.id === 'magic_net' ? (st.unique.trapLife || 3) : 0) * (st.unique && st.unique.cls && st.unique.cls !== player.style ? 0.80 : 1) * stashW;
   player.itemEss = 0;
   for (const slot of ['body','helm','jewelry','cape','weapon','trinket']) {
     const it = wornOf(slot); if (!it) continue;
     const d = itemDef(it.id); if (!d) continue;
-    if (d.task) player.itemTask += d.task;
-    if (d.ess) player.itemEss += d.ess;
+    const pwr = it.fromStash ? STASH_WEAR_SCALE : 1;
+    if (d.task) player.itemTask += d.task * pwr;
+    if (d.ess) player.itemEss += d.ess * pwr;
   }
   player.itemKh = st.kh || 0;
   player.itemRegen = st.regen || 0;
@@ -5173,7 +5190,7 @@ function tryAddItem(it) {
   const d = itemDef(it.id);
   if (!d) return true;
   // same-or-worse body/helm already worn → convert to a little treasure so the bag is not clogged
-  if ((d.slot === 'body' || d.slot === 'helm') && itemWearable(d)) {
+  if (!it.takeHome && (d.slot === 'body' || d.slot === 'helm') && itemWearable(d)) {
     const have = wornOf(d.slot);
     const rank = { common:1, uncommon:2, rare:3, unique:4 };
     if (have && (rank[itemDef(have.id).tier] || 0) >= (rank[d.tier] || 0) && itemDef(have.id).slot === d.slot && d.tier !== 'unique') {
@@ -5185,7 +5202,7 @@ function tryAddItem(it) {
     }
   }
   // 0.13b: a second copy of the same worn food/trinket sells (different foods can share the bag)
-  if (d.slot === 'trinket' && itemWearable(d) && bag.some(b => b.id === it.id)) {
+  if (!it.takeHome && d.slot === 'trinket' && itemWearable(d) && bag.some(b => b.id === it.id)) {
     const coins = Math.round((12 + elapsed / 8) * coinMul());
     addRunGold(coins);
     floats.push({ x: player.x, y: player.y - 24, text: '+' + coins + ' ◆', life: 0.8, vy: -34, color: '#ffd24a' });
@@ -5199,9 +5216,13 @@ function tryAddItem(it) {
     if (ex && ex.qty >= 3) { /* need a new slot? treat as full stack, convert extras to coins if no room later */ }
   }
   if (bag.length >= BAG_SLOTS) return false;
-  bag.push({ id: it.id, qty: it.qty || 1 });
+  const row = { id: it.id, qty: it.qty || 1 };
+  if (it.takeHome) row.takeHome = true;
+  if (it.fromStash) row.fromStash = true;
+  if (it.pin) row.pin = true;
+  bag.push(row);
   refreshItems();
-  toast('Found: ' + d.n);
+  toast(it.takeHome ? ('Take-home: ' + d.n) : ('Found: ' + d.n));
   sfx('pickup');
   return true;
 }
@@ -5260,6 +5281,8 @@ function openBagFull() {
     const incoming = bagQueue.shift();
     const evicted = bag[i];
     bag[i] = { id: incoming.id, qty: incoming.qty || 1 };
+    if (incoming.takeHome) bag[i].takeHome = true;
+    if (incoming.fromStash) bag[i].fromStash = true;
     const onG = dropItemOnGround(evicted, player.x + 18, player.y + 8, 'swap');
     refreshItems();
     closeBagFullOrNext();
@@ -5292,7 +5315,8 @@ function renderBag() {
     const it = bag[i], d = it && itemDef(it.id);
     const on = bagTipIdx === i ? ' on' : '';
     const worn = itemIsWorn(it) ? ' worn' : '';
-    h += '<button type="button" class="bagslot' + on + worn + '" data-bag="' + i + '"' +
+    const home = it && it.takeHome ? ' takehome' : '';
+    h += '<button type="button" class="bagslot' + on + worn + home + '" data-bag="' + i + '"' +
       (d ? ' aria-label="' + d.n + '"' : '') + '>' +
       (d ? d.icon : '') + (d && it.qty > 1 ? '<span class="bq">' + it.qty + '</span>' : '') + '</button>';
   }
@@ -5314,8 +5338,10 @@ function bagTipHtml(i) {
   if (d.kind === 'potion') extra = ' Tap again or Use to drink.';
   else if (worn) extra = ' Worn while in your bag.';
   else if (itemWearable(d)) extra = ' Tap to wear this one.';
+  if (it.takeHome) extra += ' Marked take-home: extract to stash it; death loses it.';
+  if (it.fromStash) extra += ' From stash, worn at half strength.';
   return '<div class="tn">' + d.icon + ' ' + d.n + (it.qty > 1 ? ' ×' + it.qty : '') +
-    (worn ? ' <span class="tw">Worn</span>' : '') + '</div>' +
+    (worn ? ' <span class="tw">Worn</span>' : '') + (it.takeHome ? ' <span class="tw">Take-home</span>' : '') + (it.fromStash ? ' <span class="tw">Stash ½</span>' : '') + '</div>' +
     '<div class="td">' + d.d + extra + '</div>' +
     (d.kind === 'potion' ? '<button type="button" id="bagUse">Use</button>' : '') +
     '<button type="button" id="bagDrop">Drop</button>';
@@ -5327,7 +5353,7 @@ function bindBagTipButtons(i) {
     const gone = bag.splice(i, 1)[0];
     const onG = dropItemOnGround(gone, player.x + 18, player.y + 8, 'drop');
     hideBagTip(); refreshItems();
-    toast(droppedMsg(gone.id, onG));
+    toast(gone.takeHome ? ((itemDef(gone.id) || {}).n + ' take-home discarded and lost') : droppedMsg(gone.id, onG));
   };
   const tip = $('bagTip');
   if (tip) {
@@ -5417,6 +5443,13 @@ function drawGroundItems() {
     ctx.textBaseline = 'middle';
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     ctx.beginPath(); ctx.ellipse(g.x, g.y + 8, 9, 4, 0, 0, 7); ctx.fill();
+    if (g.takeHome) {
+      ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(g.x, g.y + bob, 14, 0, 7); ctx.stroke();
+      ctx.fillStyle = '#ffe9a8'; ctx.font = 'bold 9px system-ui,Segoe UI,sans-serif';
+      ctx.fillText('HOME', g.x, g.y + 18 + bob);
+      ctx.font = '16px system-ui,Segoe UI,sans-serif';
+    }
     ctx.fillText(d ? d.icon : '?', g.x, g.y + bob);
   }
 }
@@ -6840,6 +6873,28 @@ function sanitizeStash() {
     return d && itemWearable(d);
   }).slice(0, STASH_SLOTS).map(it => itemClone(it.id, it.qty || 1));
   if (!Array.isArray(save.stashWear)) save.stashWear = [];
+  save.stashWear = save.stashWear.map(slot => (typeof slot === 'number' && isFinite(slot)) ? String(Math.floor(slot)) : slot)
+    .filter(slot => typeof slot === 'string' && /^[01]$/.test(slot) && save.stash[+slot]).slice(0, 1);
+}
+function equippedStashIndex() {
+  sanitizeStash();
+  if (!save.stashWear.length) return -1;
+  const i = parseInt(save.stashWear[0], 10);
+  return (i >= 0 && i < save.stash.length) ? i : -1;
+}
+function wearEquippedStashItem() {
+  const i = equippedStashIndex();
+  if (i < 0) return;
+  const it = save.stash[i], d = it && itemDef(it.id);
+  if (!d || !itemWearable(d)) return;
+  bag.push({ id: it.id, qty: 1, fromStash: true, pin: true });
+}
+function setStashWear(idx) {
+  sanitizeStash();
+  if (idx == null || idx < 0 || idx >= save.stash.length) save.stashWear = [];
+  else save.stashWear = [String(idx)];
+  persist();
+  renderStashMenu();
 }
 function renderStashMenu() {
   const el = $('stashRow');
@@ -6849,16 +6904,45 @@ function renderStashMenu() {
   if (!ready) return;
   sanitizeStash();
   if (!save.stash.length) {
-    el.innerHTML = '<div class="small">Stash empty — extract with a worn item to bring one home. Wearing stash items comes in 0.14b.</div>';
+    el.innerHTML = '<div class="small">Stash empty — kill a dragon, pick up the marked take-home unique, and extract. You can also bring one worn item home.</div>';
     return;
   }
-  let h = '<div class="small">Stash (safe on death · wearing comes in 0.14b)</div><div class="stashslots">';
+  const worn = equippedStashIndex();
+  let h = '<div class="small">Stash (safe on death · tap one item to wear it next run at half strength)</div><div class="stashslots">';
   for (let i = 0; i < STASH_SLOTS; i++) {
     const it = save.stash[i], d = it && itemDef(it.id);
-    h += '<div class="stashslot">' + (d ? (d.icon + ' ' + d.n) : 'Empty') + '</div>';
+    const on = worn === i ? ' wear' : '';
+    if (d) h += '<button type="button" class="stashslot' + on + '" data-wear="' + i + '">' + d.icon + ' ' + d.n +
+      '<span class="wearhint">' + (worn === i ? 'Wearing next run · tap to keep' : 'Tap to wear next run') + '</span></button>';
+    else h += '<div class="stashslot">Empty</div>';
   }
   h += '</div>';
+  if (worn >= 0) h += '<button type="button" class="stashunequip" id="stashUnequip">Unequip stash item</button>';
   el.innerHTML = h;
+  el.querySelectorAll('[data-wear]').forEach(btn => {
+    btn.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); setStashWear(+btn.dataset.wear); };
+  });
+  if ($('stashUnequip')) $('stashUnequip').onclick = ev => { ev.preventDefault(); ev.stopPropagation(); setStashWear(-1); };
+}
+function rollTakeHomeItem() {
+  const style = (player && player.style) || 'melee';
+  const pool = (TAKEHOME_POOL[style] || TAKEHOME_POOL.melee).filter(id => ITEMS[id]);
+  let id = pool[Math.floor(rngNext('loot') * pool.length)] || 'fire_cape';
+  if (DEBUG && window.__forceTakeHome && ITEMS[window.__forceTakeHome]) id = window.__forceTakeHome;
+  return { id, qty: 1, takeHome: true };
+}
+function dropTakeHome(x, y) {
+  const it = rollTakeHomeItem();
+  let px = x + 36, py = y + 22;
+  if (typeof hitsSolid === 'function' && hitsSolid(px, py, 12)) { px = x - 36; py = y + 22; }
+  groundItems.push({ x: px, y: py, id: it.id, qty: 1, t: 0, takeHome: true });
+  return it;
+}
+function heldTakeHomes() {
+  const out = [];
+  for (const it of bag) if (it && it.takeHome) out.push(it);
+  for (const it of bagQueue) if (it && it.takeHome) out.push(it);
+  return out;
 }
 function fmtCoins(n) {
   n = Math.floor(+n || 0);
@@ -6927,6 +7011,7 @@ function wornItemsForStash() {
     const it = wornOf(slot);
     if (!it || seen.has(it)) continue;
     const d = itemDef(it.id);
+    if (it.takeHome || it.fromStash) continue; // 0.19e5: take-homes auto-stash; stash wear is already kept
     if (d && itemWearable(d)) { out.push(it); seen.add(it); }
   }
   return out;
@@ -6943,9 +7028,11 @@ function openExtractKeep(worn) {
   resetJoystick();
   document.body.classList.add('extracting');
   const title = $('extractKeepTitle'), lead = $('extractKeepLead'), row = $('extractKeepSlots'), skip = $('extractSkip');
+  const homes = heldTakeHomes();
   if (title) title.textContent = 'BRING ONE ITEM HOME';
-  if (lead) lead.textContent = 'Pick one worn item for your Stash, or convert everything to coins. Stash items are safe if you die next run. Wearing them comes in 0.14b.';
-  if (skip) { skip.style.display = 'block'; skip.textContent = 'Skip — convert all to coins'; }
+  if (lead) lead.textContent = (homes.length ? ('Take-home already going to stash: ' + homes.map(it => { const d = itemDef(it.id); return d ? d.n : it.id; }).join(', ') + '. ') : '') +
+    'Pick one other worn item for your Stash, or skip that extra keep. Stash items stay if you die next run. You can wear one stash item before a run, at half strength.';
+  if (skip) { skip.style.display = 'block'; skip.textContent = homes.length ? 'Skip extra worn item' : 'Skip — convert all to coins'; }
   row.innerHTML = worn.map((it, i) => {
     const d = itemDef(it.id);
     return '<button type="button" data-keep="' + i + '">' + (d ? d.icon + '<br>' + d.n : '?') + '</button>';
@@ -6981,18 +7068,78 @@ function beginExtractPickup() {
   hideToast();
   stopLoop();
   resetJoystick();
+  stashHeldTakeHomes();
+}
+function stashHeldTakeHomes() {
+  sanitizeStash();
+  extractHomeKept = [];
+  extractHomeBonus = 0;
+  const homes = heldTakeHomes();
+  const pending = [];
+  for (const it of homes) {
+    if (save.stash.length < STASH_SLOTS) {
+      save.stash.push(itemClone(it.id, it.qty || 1));
+      const d = itemDef(it.id);
+      extractHomeKept.push(d ? (d.icon + ' ' + d.n) : it.id);
+    } else pending.push(it);
+  }
+  persist();
+  if (pending.length) { openTakeHomeReplace(pending); return; }
+  continueExtractWornPick();
+}
+function openTakeHomeReplace(pending) {
+  extractPicking = true;
+  document.body.classList.add('extracting');
+  const it = pending[0], d = itemDef(it.id);
+  const title = $('extractKeepTitle'), lead = $('extractKeepLead'), row = $('extractKeepSlots'), skip = $('extractSkip');
+  if (title) title.textContent = 'STASH IS FULL';
+  if (lead) lead.textContent = 'Take-home ' + (d ? d.icon + ' ' + d.n : 'item') + ' needs a stash slot. Replace one stash item, or convert the take-home to coins.';
+  row.innerHTML = (save.stash || []).map((s, i) => {
+    const sd = itemDef(s.id);
+    return '<button type="button" data-rep="' + i + '">' + (sd ? sd.icon + '<br>' + sd.n : '?') + '</button>';
+  }).join('');
+  row.querySelectorAll('[data-rep]').forEach(btn => {
+    btn.onclick = () => {
+      const i = +btn.dataset.rep;
+      extractHomeBonus += bagSalvageCoins(save.stash[i]);
+      save.stash[i] = itemClone(it.id, it.qty || 1);
+      const hd = itemDef(it.id);
+      extractHomeKept.push(hd ? (hd.icon + ' ' + hd.n) : it.id);
+      persist();
+      const rest = pending.slice(1);
+      if (rest.length) openTakeHomeReplace(rest);
+      else continueExtractWornPick();
+    };
+  });
+  if (skip) {
+    skip.style.display = 'block';
+    skip.textContent = 'Convert this take-home to coins';
+    skip.onclick = () => {
+      extractHomeBonus += bagSalvageCoins(it);
+      const rest = pending.slice(1);
+      if (rest.length) openTakeHomeReplace(rest);
+      else continueExtractWornPick();
+    };
+  }
+  $('extractKeep').style.display = 'flex';
+}
+function continueExtractWornPick() {
+  sanitizeStash();
   const worn = wornItemsForStash();
-  if (!worn.length) { finishExtract(null); return; }
+  if (!worn.length || save.stash.length >= STASH_SLOTS) { finishExtract(null); return; }
   openExtractKeep(worn);
 }
 function finishExtract(kept, replaceIdx) {
   let bagBonus = 0;
+  bagBonus += extractHomeBonus || 0;
   for (const it of bag) {
     if (kept && it === kept) continue;
+    if (it && it.takeHome) continue; // already copied into stash, or converted on the full-stash sheet
+    if (it && it.fromStash) continue; // already lives in the stash
     bagBonus += bagSalvageCoins(it);
   }
   let keptCopy = null;
-  if (kept) {
+  if (kept && !kept.takeHome && !kept.fromStash) {
     keptCopy = itemClone(kept.id, kept.qty || 1);
     if (!Array.isArray(save.stash)) save.stash = [];
     if (typeof replaceIdx === 'number' && replaceIdx >= 0 && replaceIdx < save.stash.length) {
@@ -7005,8 +7152,10 @@ function finishExtract(kept, replaceIdx) {
       keptCopy = null;
     }
   }
+  const homeNames = extractHomeKept.slice();
+  extractHomeKept = []; extractHomeBonus = 0;
   closeExtractKeep();
-  endRun('extract', { bagBonus: bagBonus, kept: keptCopy });
+  endRun('extract', { bagBonus: bagBonus, kept: keptCopy, takeHome: homeNames });
 }
 function updateExtract(dt) {
   if (!extractShrine || extractPicking || !playing || leveling || bagging || paused) {
@@ -7623,6 +7772,7 @@ function bossDefeated(e) {
   }
   // 0.9c: royal chest is immediate; no ground-chest cap or expiry.
   dropChest(e.x, e.y, true); // 0.9c: immediate royal reward, walkable ground
+  const takeHome = dropTakeHome(e.x, e.y); // 0.19e5: marked unique the player can wear this run and stash on extract
   if (bossesSlain === 1) spawnExtractShrine(e.x, e.y);
   for (let i = 0; i < 60; i++) {
     const a = Math.random() * 6.283, v = frand(60, 260);
@@ -7630,7 +7780,8 @@ function bossDefeated(e) {
       color: i % 3 === 0 ? '#ffd24a' : (i % 3 === 1 ? '#ff5a2a' : '#3a3446'), size: 5 });
   }
   if (EVENTS19E) ev19eOnBossDefeat();
-  banner('🐉 King Black Dragon defeated!', '+' + coins + ' coins · +' + xp + ' XP · a royal chest dropped!', 3.5);
+  const th = takeHome && itemDef(takeHome.id);
+  banner('🐉 King Black Dragon defeated!', '+' + coins + ' coins · +' + xp + ' XP · a royal chest dropped!' + (th ? ' · take-home ' + th.icon + ' ' + th.n : ''), 3.5);
 }
 
 function drawBoss(e) {
@@ -10473,10 +10624,11 @@ function endRun(reason, extra) {
     if (elapsed >= (CHEST19D ? 360 : 240) && chestsOpened >= 3) save.hunterQuest = true; // 0.19d: 6:00 with 3 chests
     const kept = extra.kept || null;
     const keptName = kept && itemDef(kept.id) ? (itemDef(kept.id).icon + ' ' + itemDef(kept.id).n) : '';
+    const takeHomeNames = Array.isArray(extra.takeHome) ? extra.takeHome.filter(Boolean) : [];
     persist();
     let evoLine = ''; try { evoLine = evoEndLine(); } catch (e) {} // 0.18d
     let luckLine = ''; try { luckLine = luckEndLine(); } catch (e) {} // 0.19b3
-    lastRunSummary = { evoLine, luckLine, afkSecs, afkNew, afkCls, afkBestSecs: (afkCls && save.afkBest && save.afkBest[afkCls]) ? save.afkBest[afkCls].secs : 0, afkFort: fortPct(), msRenownPaid, msRenownLost: reason === 'extract' ? 0 : msRenown, msBonus, msReached: msIdx, deepDelve, earned, paid, mul, bagBonus, coinLine, reason, extractRenown, keptName, trophyRenown, miniKills, miniTrophies,
+    lastRunSummary = { evoLine, luckLine, afkSecs, afkNew, afkCls, afkBestSecs: (afkCls && save.afkBest && save.afkBest[afkCls]) ? save.afkBest[afkCls].secs : 0, afkFort: fortPct(), msRenownPaid, msRenownLost: reason === 'extract' ? 0 : msRenown, msBonus, msReached: msIdx, deepDelve, earned, paid, mul, bagBonus, coinLine, reason, extractRenown, keptName, takeHomeNames, trophyRenown, miniKills, miniTrophies,
       renownRun, renownEvent, elapsed, kills, chestsOpened, bossesSlain,
       gold: save.gold, renown: save.renown, bossTotal: save.bossTotal, bossBest: save.bossBest };
     runEnded = true;
@@ -10491,7 +10643,9 @@ function endRun(reason, extra) {
     renownRun: 0, renownEvent: 0, elapsed, kills, chestsOpened, bossesSlain,
     gold: save.gold, renown: save.renown, bossTotal: save.bossTotal || 0, bossBest: save.bossBest || 0 };
   const title = sum.reason === 'extract' ? 'YOU MADE IT OUT' : 'THE FRONTIER CLAIMS YOU';
-  const keptLine = sum.keptName ? ('<br>Kept in stash: <b>' + sum.keptName + '</b>') : '';
+  const keptLine = (sum.keptName ? ('<br>Kept in stash: <b>' + sum.keptName + '</b>') : '') +
+    ((sum.takeHomeNames && sum.takeHomeNames.length) ? ('<br>Take-home stashed: <b>' + sum.takeHomeNames.join(', ') + '</b>') : '') +
+    (sum.reason !== 'extract' && sum.bossesSlain ? '<br>Take-home dragon drops are lost on death.' : '');
   const extractRenownBit = (sum.extractRenown ? (` · extract +${sum.extractRenown}${sum.msRenownPaid ? ' (milestones +' + sum.msRenownPaid + ')' : ''}`) : '') + (sum.msRenownLost ? ` · milestone renown ${sum.msRenownLost} lost` : '') + (sum.deepDelve ? ' · 🏆 Deep delve' : '') + (sum.trophyRenown ? (` · trophies +${sum.trophyRenown}`) : (sum.reason !== 'extract' && sum.miniTrophies ? ` · ${sum.miniTrophies} trophies lost` : ''));
   $('overlay').style.display = 'flex';
   $('panel').innerHTML = `
@@ -10511,7 +10665,7 @@ function endRun(reason, extra) {
        King Black Dragon kills: <b>${sum.bossTotal}</b> total · best run <b>${sum.bossBest}</b><br><!-- 0.6 -->
        ${ORDER.filter(classVisible).map(k => STY[k].sk + ' <b>' + sLvl(k) + '</b>').join(' · ')}</p>
     ${DEBUG ? '<p class="small">🐞 Run seed <b>' + seedText(runSeed) + '</b> · replay with ?debug=1&amp;seed=' + seedText(runSeed) + '</p>' : ''}
-    <p class="small">Permanent coins, skills and renown are saved on this device. Run levels and upgrades reset. The bag is emptied; stash items stay in camp.</p>
+    <p class="small">Permanent coins, skills and renown are saved on this device. Run levels and upgrades reset. The bag is emptied; stash items stay in camp. Wear one stash item before the next run.</p>
     <button type="button" id="again">RETURN TO THE FRONTIER</button>`;
   if ($('again')) $('again').onclick = showFrontierMenu;
 }
@@ -10946,7 +11100,7 @@ function update(dt) {
       g.x += (player.x - g.x) / od * 150 * dt;
       g.y += (player.y - g.y) / od * 150 * dt;
     }
-    if (d < player.r + 16 && !bagging) { g.got = true; offerItem({ id: g.id, qty: g.qty || 1 }); }
+    if (d < player.r + 16 && !bagging) { g.got = true; offerItem({ id: g.id, qty: g.qty || 1, takeHome: !!g.takeHome, fromStash: !!g.fromStash }); }
   }
   groundItems = groundItems.filter(g => !g.got);
 
@@ -11468,7 +11622,7 @@ function draw() {
   if (BUFF19D2) for (const b of mapBuffs) { try { bf19Arrow(b, b.x + ox, b.y + oy); } catch (e) {} } // 0.19d2: small violet pointer
   if (EVENTS19E) { try { ev19eDrawArrow(ox, oy); } catch (e) {} } // 0.19e
   if (extractShrine) edgeArrow(extractShrine.x + ox, extractShrine.y + oy, '#ffe27a', '#3a2a08', 0.85 + 0.15 * Math.sin((extractShrine.t || 0) * 5), 1.25);
-  for (const g of groundItems) edgeArrow(g.x + ox, g.y + oy, '#c8e8a0', '#3a5a30', 0.7 + 0.2 * Math.sin((g.t || 0) * 5), 0.85);
+  for (const g of groundItems) edgeArrow(g.x + ox, g.y + oy, g.takeHome ? '#ffd24a' : '#c8e8a0', g.takeHome ? '#5e3818' : '#3a5a30', 0.7 + 0.2 * Math.sin((g.t || 0) * 5), g.takeHome ? 1.1 : 0.85);
   for (const mag of magnets) edgeArrow(mag.x + ox, mag.y + oy, '#7ae0ff', '#2a6a80', 0.8 + 0.2 * Math.sin((mag.t || 0) * 6), 1.15);
   if (boss) edgeArrow(boss.x + ox, boss.y + oy, '#ff3a2a', '#3a0d0a', 0.8 + 0.2 * Math.sin(elapsed * 6), 1.35);
   if (boss) $('bossFill').style.width = Math.max(0, boss.hp / boss.maxHp * 100) + '%'; // 0.6
@@ -12133,7 +12287,42 @@ if (DEBUG) {
     tiers: () => tierDebug(), tierOdds: t => tierOdds(t), tierOddsAt: L => tierOddsAt(L), luckStep: n => luckStep(n), // 0.19b4
     ch19: () => ch19Debug(), // 0.19d
     bf19: () => buff19d2Debug(), // 0.19d2
-    ev19e: () => ev19eDebug() // 0.19e
+    ev19e: () => ev19eDebug(), // 0.19e
+    take19e5: () => ({
+      ground: groundItems.filter(g => g.takeHome).map(g => ({ id: g.id, x: g.x, y: g.y })),
+      bag: bag.map(it => ({ id: it.id, takeHome: !!it.takeHome, fromStash: !!it.fromStash, pin: !!it.pin })),
+      stash: JSON.parse(JSON.stringify(save.stash || [])),
+      stashWear: (save.stashWear || []).slice(),
+      itemDmg: player ? player.itemDmg : null,
+      itemAspd: player ? player.itemAspd : null,
+      itemChill: player ? player.itemChill : null,
+      itemDarkbow: player ? player.itemDarkbow : null,
+      itemMaul: player ? player.itemMaul : null,
+      shopMoveBonus: player ? player.shopMoveBonus : null,
+      moveBonus: player ? player.moveBonus : null,
+      speed: player ? player.speed : null,
+      style: player ? player.style : null,
+      bossesSlain, royal: chests.filter(c => c.royal).length
+    }),
+    spawnBossNow: () => { if (!playing) return false; if (!boss) spawnBoss(); return !!boss; },
+    killBossNow: () => { if (!boss) return false; boss.hp = 0; bossDefeated(boss); enemies = enemies.filter(e => !e.boss); return true; },
+    pickupTakeHome: () => {
+      const g = groundItems.find(x => x.takeHome);
+      if (!g || !player) return false;
+      player.x = g.x; player.y = g.y; g.ignore = false; g.got = true;
+      offerItem({ id: g.id, qty: g.qty || 1, takeHome: true });
+      groundItems = groundItems.filter(x => !x.got);
+      const worn = bag.find(it => it.takeHome);
+      if (worn) { const d = itemDef(worn.id); if (d && itemWearable(d)) { bag.forEach(b => { if (itemDef(b.id) && itemDef(b.id).slot === d.slot) b.pin = false; }); worn.pin = true; refreshItems(); } }
+      return !!worn;
+    },
+    wearBagId: id => { const it = bag.find(b => b.id === id); if (!it) return false; const d = itemDef(it.id); if (!d || !itemWearable(d)) return false; bag.forEach(b => { if (itemDef(b.id) && itemDef(b.id).slot === d.slot) b.pin = false; }); it.pin = true; refreshItems(); return true; },
+    dieNow: () => { if (!player) return false; leveling = false; bagging = false; extractPicking = false; chestPicking = false; playing = true; player.hp = 0; endRun('death'); return true; },
+    extractNow: () => { if (!player) return false; leveling = false; bagging = false; chestPicking = false; playing = true; if (!extractShrine) spawnExtractShrine(player.x, player.y); beginExtractPickup(); return true; },
+    skipExtractKeep: () => { finishExtract(null); return true; },
+    openRoyal: () => { const c = chests.find(x => x.royal && !x.got); if (!c) return false; c.got = true; openChestPick19d(c); chests = chests.filter(x => !x.got); return true; },
+    bootsSnap: () => ({ shop: save.shop && save.shop.boots, shopMoveBonus: player && player.shopMoveBonus, moveBonus: player && player.moveBonus, speed: player && player.speed, moveSpeed: player ? moveSpeed() : null, capLine: document.body.innerText.includes('Speed maxed') }),
+    forceTakeHome: id => { if (!ITEMS[id]) return false; window.__forceTakeHome = id; return true; }
   };
   if (DEBUG_DPS) setTimeout(() => { try { labOpen(); } catch (e) {} }, 50);
 }
