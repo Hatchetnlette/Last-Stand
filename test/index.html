@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0c1410">
-<title>Last Stand — Prototype 0.19e3</title>
+<title>Last Stand — Prototype 0.19e4</title>
 <style>
 :root{
   --bg:#0c1410;--panel:#1a2a20;--gold:#e8c56a;--ink:#f3efe0;--muted:#a8b5a0;
@@ -406,7 +406,7 @@ body.bagging #dpsMeter{pointer-events:none}
 <div id="overlay">
   <div class="panel menu-tight" id="panel">
     <h1>LAST STAND</h1>
-    <div class="small">A RuneScape-flavored horde survivor · Prototype 0.19e3</div><!-- 0.13b: bag tooltips + pause-bag, food is passive gear, late hits have a small floor so trash is never zero-threat. 0.13a: long-haul foundations (freeze fix, orb/chest caps, trash scale after 5:00, gold rounding). 0.12c: unique unequip + item-chest banner; 0.12b: after a dragon kill, death is resolved before a level-up or bag sheet so the run can actually end and a new run can start. 0.12a: live DPS meter, hitsplats, goal text, minimap, clearer spell shapes. 0.11e: level-up cards that copied a generic stat were reworked; picker skips same-stat pairs and used one-shot cards. 0.11d: thrall HP scales with run time; 0.11c: Penance horn; 0.11b: synth SFX; 0.11a: new classes; 0.10a: items + 5-slot bag -->
+    <div class="small">A RuneScape-flavored horde survivor · Prototype 0.19e4</div><!-- 0.13b: bag tooltips + pause-bag, food is passive gear, late hits have a small floor so trash is never zero-threat. 0.13a: long-haul foundations (freeze fix, orb/chest caps, trash scale after 5:00, gold rounding). 0.12c: unique unequip + item-chest banner; 0.12b: after a dragon kill, death is resolved before a level-up or bag sheet so the run can actually end and a new run can start. 0.12a: live DPS meter, hitsplats, goal text, minimap, clearer spell shapes. 0.11e: level-up cards that copied a generic stat were reworked; picker skips same-stat pairs and used one-shot cards. 0.11d: thrall HP scales with run time; 0.11c: Penance horn; 0.11b: synth SFX; 0.11a: new classes; 0.10a: items + 5-slot bag -->
     <p>Beyond the old frontier, the dead are stirring. Survive, gather XP, and extract at the shrine after the first dragon. Death keeps half your coins.</p>
     <p><b>Move</b> left side / WASD · <b>Combat</b> auto · <b>Dash</b> Space · <b>Special</b> on cooldown.</p>
     <!-- 0.9c: class dropdown (keeps Shop/Training/Mastery on-screen on small phones) -->
@@ -2337,15 +2337,23 @@ resize();
 
 /* ========== PLAYER ========== */
 // 0.9c: every speed bonus uses the class base; dash displacement stays separate.
-function addMoveSpeed(p, bonus) {
+// 0.19e4: shop Boots live in p.shopMoveBonus, outside the in-run +40% cap.
+// p.moveBonus is only speed gained during the run (Fleet-footed, tree speed, gear speed, tree penalties), capped at +40%.
+function refreshMoveSpeed(p) {
   const base = p.baseSpeed || 185;
+  p.speed = base * (1 + (p.shopMoveBonus || 0) + Math.min(0.40, p.moveBonus || 0));
+}
+function addMoveSpeed(p, bonus) {
   p.moveBonus = (p.moveBonus || 0) + bonus;
-  p.speed = base * (1 + Math.min(0.40, p.moveBonus));
+  refreshMoveSpeed(p);
 }
 function moveSpeed() {
   const base = player.baseSpeed || 185;
   const temporary = (buffs.boots > 0 ? 0.40 : 0) + (player.cyclone > 0 ? 0.20 : 0) + (penanceBuff > 0 ? 0.08 : 0);
-  let spd = Math.min(base * 1.40, player.speed + base * temporary);
+  let spd = player.speed + base * temporary;
+  // 0.19e4: with shop Boots, temporary boosts add on top of the shop and in-run bonuses.
+  // With no shop Boots, keep the old class base × 1.40 ceiling so a fresh character moves as in 0.19e3.
+  if (!((player.shopMoveBonus || 0) > 0)) spd = Math.min(base * 1.40, spd);
   // soulC / beacon self-slow is temporary and never goes through addMoveSpeed (speed cap stays intact)
   if (player.m && player.m.soulC && thralls.some(th => th.hp > 0)) spd *= 0.92;
   return spd;
@@ -2808,7 +2816,8 @@ function start(k) {
   player.maxHp += sh.hp * 12 + tl.vit * 8;
   player.hp = player.maxHp;
   player.armor = Math.min(armorCap(), player.armor + sh.arm * 0.035);
-  addMoveSpeed(player, sh.boots * 0.045); // 0.9c additive, +40% cap
+  player.shopMoveBonus = sh.boots * 0.045; // 0.19e4: shop Boots keep their own bonus, outside the in-run +40% cap
+  refreshMoveSpeed(player);
   player.magnet += sh.mag * 18;
   player.coinBonus = sh.coin * 0.12;
   player.coinShop = player.coinBonus; // 0.18c2: Store coins are permanent, never capped
@@ -8059,7 +8068,7 @@ function pickUpgradesBase() {
     if (lb && !picks.includes(lb)) picks[0] = lb;
   }
   // 0.9c: keep non-speed benefits visible, but explain the movement cap.
-  return picks.map(u => /Fleet-footed|Angler.s outfit|^Sneak$/.test(u[0]) && moveSpeed() >= player.baseSpeed * 1.40 - 0.001
+  return picks.map(u => /Fleet-footed|Angler.s outfit|^Sneak$/.test(u[0]) && spdMax()
     ? [u[0], u[0] === 'Fleet-footed' ? 'Speed maxed (+40%).' : u[0] === 'Sneak' ? 'Speed maxed (+40%); still +8% crit.' : 'Speed maxed (+40%); still increases loot pickup range.', u[2], u[3]] : u);
 }
 
