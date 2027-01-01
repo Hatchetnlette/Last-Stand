@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0c1410">
+<title>Last Stand — Prototype 0.19f</title>
+<link rel="stylesheet" href="css/game.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">
+  <div class="pill"><b id="level">Level 1</b><br><span id="style">Novice adventurer</span></div>
+  <div class="pill" style="text-align:right">⏱ <span id="time">0:00</span><br>
+    ☠ <span id="kills">0</span> &nbsp; ◆ <span id="gold">0</span></div>
+</div>
+<div id="bars">
+  <div class="bar"><div id="hpbar" class="fill"></div></div>
+  <div class="bar"><div id="xpbar" class="fill xpfill" style="width:0%"></div></div>
+</div>
+<div id="hint">Left half = move · Space / Dash button = dash · Special button = style ability</div>
+<div id="goalHud"><span id="goalText"></span></div>
+<div id="dpsMeter" role="button" aria-label="Damage meter"></div>
+<div id="minimap"><canvas id="miniCv"></canvas></div>
+<div id="joystick"><div id="stick"></div></div>
+<button id="dashBtn" title="Dash">⇢</button>
+<button id="abilityBtn" title="Special">✦</button>
+<button id="pauseBtn">❚❚</button>
+<div id="streak"></div>
+<div id="lootBanner"><b></b><span></span></div><!-- 0.5 -->
+<div id="buffs"></div><!-- 0.5 -->
+<div id="bossBar"><div class="bname">🐉 King Black Dragon</div><div class="bar"><div id="bossFill"></div></div></div><!-- 0.6 -->
+<div id="toast"></div>
+
+<div id="bagHud"></div>
+<div id="atkHud" aria-label="Attacks"></div>
+<div id="bagTip"></div>
+<div id="bagFull"><div class="sheet">
+  <h2>BAG FULL</h2>
+  <p id="bagFullHint">Choose a slot to swap, or leave the find on the ground.</p>
+  <div class="newitem" id="bagFullName"></div>
+  <div class="small" id="bagFullDesc"></div>
+  <div class="slots" id="bagFullSlots"></div>
+  <button type="button" id="bagLeave">Leave it on the ground</button>
+</div></div>
+<div id="extractKeep"><div class="sheet">
+  <h2 id="extractKeepTitle">BRING ONE ITEM HOME</h2>
+  <p id="extractKeepLead">Pick one worn item for your Stash, or convert everything to coins. Take-home dragon drops go to the stash automatically.</p>
+  <div class="slots" id="extractKeepSlots"></div>
+  <button type="button" id="extractSkip">Skip — convert all to coins</button>
+</div></div>
+<div id="overlay">
+  <div class="panel menu-tight" id="panel">
+    <h1>LAST STAND</h1>
+    <div class="small">A RuneScape-flavored horde survivor · Prototype 0.19f</div><!-- 0.19e5: dragon take-home uniques + wear one stash item at half strength. 0.19e4: shop Boots speed. 0.13b: bag tooltips + pause-bag, food is passive gear, late hits have a small floor so trash is never zero-threat. 0.13a: long-haul foundations (freeze fix, orb/chest caps, trash scale after 5:00, gold rounding). 0.12c: unique unequip + item-chest banner; 0.12b: after a dragon kill, death is resolved before a level-up or bag sheet so the run can actually end and a new run can start. 0.12a: live DPS meter, hitsplats, goal text, minimap, clearer spell shapes. 0.11e: level-up cards that copied a generic stat were reworked; picker skips same-stat pairs and used one-shot cards. 0.11d: thrall HP scales with run time; 0.11c: Penance horn; 0.11b: synth SFX; 0.11a: new classes; 0.10a: items + 5-slot bag -->
+    <p>Beyond the old frontier, the dead are stirring. Survive, gather XP, and extract at the shrine after the first dragon. Death keeps half your coins. Each dragon drops a marked take-home unique: wear it this run, lose it if you die, keep it in the stash if you extract.</p>
+    <p><b>Move</b> left side / WASD · <b>Combat</b> auto · <b>Dash</b> Space · <b>Special</b> on cooldown.</p>
+    <!-- 0.9c: class dropdown (keeps Shop/Training/Mastery on-screen on small phones) -->
+    <div class="classpick">
+      <div class="small" style="margin:0 0 2px 2px">Choose your class</div>
+      <button type="button" id="classDrop" class="classdrop" aria-haspopup="listbox" aria-expanded="false">
+        <span id="classDropLabel">Class: ⚔ Melee</span><span class="chev">▾</span>
+      </button>
+      <div id="classList" class="classlist" hidden role="listbox">
+        <button type="button" class="classopt" role="option" data-s="melee">⚔ Melee</button>
+        <button type="button" class="classopt" role="option" data-s="ranged">🏹 Ranged</button>
+        <button type="button" class="classopt" role="option" data-s="magic">✨ Magic</button>
+        <button type="button" class="classopt" role="option" data-s="fisher" id="fisherBtn">🎣 Fisher<span class="unlock" id="fisherLock" style="display:none">🔒 Locked — any class level 5</span></button>
+        <button type="button" class="classopt" role="option" data-s="woodcutter" id="woodcutterBtn">🪓 Woodcutter<span class="unlock" id="woodcutterLock" style="display:none">🔒 Locked — survive 3:00</span></button>
+        <button type="button" class="classopt" role="option" data-s="thief" id="thiefBtn">🗡 Thief<span class="unlock" id="thiefLock" style="display:none">🔒 Locked — any class level 10</span></button>
+        <button type="button" class="classopt" role="option" data-s="priest" id="priestBtn">🙏 Priest<span class="unlock" id="priestLock" style="display:none">🔒 Locked — slay the dragon</span></button>
+        <button type="button" class="classopt" role="option" data-s="firemaker" id="firemakerBtn">🔥 Firemaker<span class="unlock" id="firemakerLock" style="display:none">🔒 Locked — survive 8:00 or 2 dragons</span></button>
+        <button type="button" class="classopt" role="option" data-s="necromancer" id="necromancerBtn">💀 Necromancer<span class="unlock" id="necromancerLock" style="display:none">🔒 Locked — Magic level 10</span></button>
+        <button type="button" class="classopt" role="option" data-s="slayer" id="slayerBtn">🗡 Slayer<span class="unlock" id="slayerLock" style="display:none">🔒 Locked — 8 chests or any class level 12</span></button>
+        <button type="button" class="classopt" role="option" data-s="hunter" id="hunterBtn">🦅 Hunter<span class="unlock" id="hunterLock" style="display:none">🔒 Locked — survive 5:00 (or 6:00 with 3 chests)</span></button>
+        <button type="button" class="classopt" role="option" data-s="runecrafter" id="runecrafterBtn">◈ Runecrafter<span class="unlock" id="runecrafterLock" style="display:none">🔒 Locked — Magic &amp; Ranged 8, or spend 500 coins</span></button>
+      </div>
+    </div>
+    <div id="classInfo" class="classinfo">
+      <div class="cname" id="classInfoName">⚔ Melee</div>
+      <span class="small" id="classInfoBlurb">Tough bruiser · extra health &amp; armour · short range<br>
+      Special: Whirlwind (spin AoE) · Upgrades: Whirlwind, Soul harvest, Granite skin</span>
+      <span class="mcap" id="classInfoMcap" data-mc="melee"></span>
+    </div>
+    <button type="button" id="startBtn">⚔ Start as Melee</button>
+    <button id="shopbtn"></button>
+    <button id="trainbtn"></button>
+    <button id="mastbtn"></button><!-- 0.8a: Mastery trees -->
+    <div class="sfxrow" id="sfxRow">
+      <button type="button" id="sfxToggle" aria-pressed="true">🔊 Sound on</button>
+      <input type="range" id="sfxVol" min="0" max="100" value="35" step="1" aria-label="Sound volume">
+    </div>
+    <div class="ev19e-row" id="chestToggleRow" style="display:none">
+      <button type="button" id="timedChestsToggle" aria-pressed="true">🎁 Timed chests: On</button>
+    </div>
+    <p class="small" id="saveinfo"></p>
+    <div id="stashRow"></div>
+  </div>
+</div>
+
+<script src="js/core.js"></script>
+<script src="js/legacy-classes.js"></script>
+<script src="js/menus.js"></script>
+<script src="js/save.js"></script>
+<script src="js/enemies.js"></script>
+<script src="js/items.js"></script>
+<script src="js/events.js"></script>
+<script src="js/cards.js"></script>
+<script src="js/debug.js"></script>
+<script src="js/boot.js"></script>
+</body>
+</html>
