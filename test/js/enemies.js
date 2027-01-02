@@ -1,4 +1,4 @@
-/* Last Stand Prototype 0.19f — enemies, mini bosses, King Black Dragon */
+/* Last Stand Prototype 0.19h — enemies, mini bosses, King Black Dragon */
 const ENEMY_KINDS = [
     // 0.7c: damage = touch damage per second (was 8/13/22/28). dmg = one attack hit. reach = melee gap past
     // its body / slam radius / throw range. wind = wind-up seconds, rate = seconds between attacks,
@@ -20,7 +20,7 @@ function mergeTrashPack() {
   // Combined leftover HP and XP/gold are kept; bosses, Penance, and existing elites are left alone.
   const trash = [];
   for (const e of enemies) {
-    if (e.hp > 0 && !e.dead && !e.boss && !e.penance && !e.penanceFlee && !e.elite) trash.push(e);
+    if (e.hp > 0 && !e.dead && !e.boss && !e.penance && !e.penanceFlee && !e.elite && e.kind !== GUARD_BREAKER.kind) trash.push(e);
   }
   if (trash.length < 4) return false;
   let seed = trash[0], bestN = -1, nearList = [];
@@ -124,6 +124,10 @@ function spawn(forceElite = false) {
   if (t === 5 && elapsed >= 2700 && enemies.length < liveCap()) { // 0.16a: 45:00+ chargers come in pairs
     const last = enemies[enemies.length - 1];
     enemies.push(Object.assign({}, last, { x: last.x + randIn('spawn', -70, 70), y: last.y + randIn('spawn', -70, 70), cs: 0, cd: last.cd + 0.4 }));
+  }
+  if (t === GUARD_BREAKER.kind && elapsed >= GUARD_BREAKER.startSec && enemies.length < liveCap()) { // 0.19h: Guard-breakers spawn in pairs
+    const last = enemies[enemies.length - 1], g = GUARD_BREAKER.pairGap;
+    enemies.push(Object.assign({}, last, { x: last.x + randIn('spawn', -g, g), y: last.y + randIn('spawn', -g, g), cs: 0, cd: last.cd + 0.45 }));
   }
 }
 
@@ -253,7 +257,7 @@ function spawnBoss() {
     name: 'King Black Dragon', boss: true, n,
     x: player.x + Math.cos(a) * 300, y: player.y + Math.sin(a) * 300,
     hp, maxHp: hp, r: BOSS_R, speed: BOSS_SPEED,
-    damage: BOSS_CONTACT * (1 + 0.25 * (n - 1)), dmgScale: 1 + 0.25 * (n - 1),
+    damage: BOSS_CONTACT * (1 + 0.25 * (n - 1)) * lateSteepMul(), dmgScale: (1 + 0.25 * (n - 1)) * lateSteepMul(),
     xp: 0, gold: 0, color: '#24212c', weak: null,
     hit: 0, slow: 0, dead: false,
     atk: null, atkT: 2.2, nextAtk: 'breath'
@@ -284,8 +288,15 @@ function bossHitPlayer(d) {
 // an enemy attack connects (bone, spell, swing or slam). Dash i-frames / Phoenix dodge it.
 function enemyHitPlayer(d, src) {
   if (player.invuln > 0) return false;
-  if (shieldBlock()) return false;
-  if (player.fusion && optCall('fusion', () => fusBlock(), false)) return false; // 0.18d Sword & Board
+  if (src && src._pierceBlock) {
+    if (player.m.guard3 && player.shieldCd <= 0) {
+      player.shieldCd = SHIELD_BLOCK_CD;
+      floats.push({ x: player.x, y: player.y - 28, text: '💥 guard broken!', life: 0.9, vy: -38, color: '#00f0d4' });
+    }
+  } else {
+    if (shieldBlock()) return false;
+    if (player.fusion && optCall('fusion', () => fusBlock(), false)) return false; // 0.18d Sword & Board
+  }
   player._slayerTaken = slayerTakenMul(src);
   let dmg = d * takenFrac();
   player._slayerTaken = 0;
@@ -309,7 +320,7 @@ function atkZone(e) { return e.ak === 'slam' ? e.reach : e.r + e.reach; }
 
 // runs every frame for each normal enemy. Returns how it moves: 1 walk in, 0 hold, -0.6 back off.
 function enemyAttack(e, ed, dt) {
-  if (e.ak === 'charge' || e.ak === 'marks' || e.ak === 'obor') return newEnemyAttack(e, ed, dt); // 0.16a
+  if (e.ak === 'charge' || e.ak === 'marks' || e.ak === 'obor' || e.ak === 'gbreak') return newEnemyAttack(e, ed, dt); // 0.16a + 0.19h
   if (player.stealth > 0 && !e.boss) { // 0.11a: lost sight during Shadow Step
     if (e.windup > 0) e.windup = 0;
     e.cd = Math.max(e.cd, 0.2);
@@ -693,10 +704,43 @@ function edgeArrow(sx2, sy2, fill, stroke, alpha, size) {
   ctx.restore();
 }
 
+// 0.19h: Ironjaw Guard-breaker — data-driven post-10:00 anti-kite / anti-block pair enemy
+const GUARD_BREAKER = {
+  kind: 7,
+  name: 'Ironjaw Guard-breaker',
+  startSec: 600,
+  bands: [[600, 0.04], [900, 0.06], [1200, 0.11], [1500, 0.16]],
+  pairGap: 68,
+  hp: 275,
+  speed: 250,
+  damage: 10,
+  dmg: 26,
+  r: 17,
+  xp: 48,
+  gold: 9,
+  color: '#00e5c8',
+  tint: '#00f0d4',
+  spriteScale: 3.3,
+  weak: 'melee',
+  kbMul: 0.1,
+  reach: 200,
+  minDist: 40,
+  wind: 0.5,
+  lane: 225,
+  width: 32,
+  lungeSpeed: 650,
+  mul: 2.0,
+  wound: 3.5,
+  rate: 2.8,
+  dizzy: 0.9,
+  maxActive: 4
+};
+
 // time-banded share of normal spawns taken by each new kind: [fromSec, chance]
 const NEW_SPAWNS = [
   { kind: 5, bands: [[360, 0.06], [600, 0.10], [1200, 0.12]] },  // Charger from 6:00
-  { kind: 6, bands: [[540, 0.05], [600, 0.08], [1200, 0.10]] }   // Dark Wizard from 9:00
+  { kind: 6, bands: [[540, 0.05], [600, 0.08], [1200, 0.10]] },  // Dark Wizard from 9:00
+  { kind: GUARD_BREAKER.kind, bands: GUARD_BREAKER.bands }       // 0.19h: Guard-breaker from 10:00 (0 before 600s)
 ];
 
 function newSpawnKind(t) {
@@ -723,13 +767,16 @@ var miniNextAt = 450, miniSlot = 0, miniWaveN = 1, miniBusy = 0, miniHintSeen = 
 function lateTier() { return elapsed >= 2700 ? 2 : elapsed >= 1800 ? 1 : 0; }
 
 // 0: <30:00, 1: 30-45, 2: 45:00+
-function chargersActive() { let n = 0; for (const e of enemies) if (e.hp > 0 && (e.cs === 1 || e.cs === 2)) n++; return n; }
+function chargersActive() { let n = 0; for (const e of enemies) if (e.hp > 0 && e.ak === 'charge' && (e.cs === 1 || e.cs === 2)) n++; return n; }
+
+function guardBreakersActive() { let n = 0; for (const e of enemies) if (e.hp > 0 && e.ak === 'gbreak' && (e.cs === 1 || e.cs === 2)) n++; return n; }
 
 function markSets() { let n = 0; for (const m of wizMarks) if (m.lead) n++; return n; }
 
 function newEnemyAttack(e, ed, dt) {
   if (player.stealth > 0) { if (e.cs === 1) e.cs = 0; if (e.ms === 1) e.ms = 0; e.cd = Math.max(e.cd, 0.4); return 1; }
   if (e.ak === 'charge') return chargerAct(e, ed, dt);
+  if (e.ak === 'gbreak') return guardBreakerAct(e, ed, dt);
   if (e.ak === 'marks') return wizardAct(e, ed, dt);
   if (e.ak === 'obor') return oborAct(e, ed, dt);
   return 1;
@@ -770,6 +817,46 @@ function startCharge(e, wind) {
   e.lx2 = dx / d; e.ly2 = dy / d;
   e.laneL = CHARGE.lane * (1 + 0.10 * Math.max(0, Math.floor((elapsed - 1800) / 900) + (elapsed >= 1800 ? 1 : 0)));
   e.cs = 1; e.ct = e.cT = wind; e.dashHit = false;
+}
+
+// ---- 0.19h Ironjaw Guard-breaker: fast approach, 0.5s cyan-gold lunge telegraph (on-screen only), lunge pierces/breaks Shield block
+function guardBreakerAct(e, ed, dt) {
+  e.cs = e.cs || 0;
+  if (e.dizzy > 0) { e.dizzy -= dt; return 0; }
+  if (e.cs === 1) {
+    e.ct -= dt;
+    if (e.ct <= 0) { e.cs = 2; e.dashLeft = e.laneL; e.dashHit = false; }
+    return 0;
+  }
+  if (e.cs === 2) {
+    if (e.freezeT > 0 || e.root > 0) { e.cs = 0; e.dizzy = GUARD_BREAKER.dizzy; e.cd = e.rate; return 0; }
+    const step = Math.min(e.dashLeft, GUARD_BREAKER.lungeSpeed * dt);
+    const nx = e.x + e.lx2 * step, ny = e.y + e.ly2 * step;
+    if (hitsSolid(nx, ny, e.r * 0.6)) e.dashLeft = 0; else { e.x = nx; e.y = ny; e.dashLeft -= step; }
+    if (!e.dashHit && Math.hypot(player.x - e.x, player.y - e.y) < e.r + player.r + 4) {
+      e.dashHit = true;
+      e._pierceBlock = true;
+      const hit = enemyHitPlayer(Math.round(e.dmg * GUARD_BREAKER.mul), e);
+      e._pierceBlock = false;
+      if (hit && GUARD_BREAKER.wound > 0) player.woundT = Math.max(player.woundT || 0, GUARD_BREAKER.wound);
+      if (!hit && player.invuln > HIT_MERCY) dodged();
+    }
+    if (e.dashLeft <= 0) { e.cs = 0; e.dizzy = GUARD_BREAKER.dizzy; e.cd = e.rate * rand(0.85, 1.15); }
+    return 0;
+  }
+  e.cd -= dt;
+  if (e.cd <= 0 && ed >= GUARD_BREAKER.minDist && ed < e.reach && onScreen(e.x, e.y, -e.r - 4) && guardBreakersActive() < GUARD_BREAKER.maxActive) {
+    startGuardBreakerLunge(e);
+    return 0;
+  }
+  return 1;
+}
+
+function startGuardBreakerLunge(e) {
+  const dx = player.x - e.x, dy = player.y - e.y, d = Math.hypot(dx, dy) || 1;
+  e.lx2 = dx / d; e.ly2 = dy / d;
+  e.laneL = GUARD_BREAKER.lane;
+  e.cs = 1; e.ct = e.cT = GUARD_BREAKER.wind; e.dashHit = false;
 }
 
 // ---- Dark Wizard: holds ~220px, drops purple ground marks on/around you that burst after 1.0s; blinks away if rushed
@@ -1084,6 +1171,14 @@ function drawNewTelegraphs() { // ground layer, under enemies
       ctx.fillStyle = 'rgba(255,50,40,0.16)'; ctx.fillRect(0, -Wd / 2, L, Wd);
       ctx.fillStyle = 'rgba(255,40,30,0.42)'; ctx.fillRect(0, -Wd / 2, L * p, Wd);
       ctx.strokeStyle = 'rgba(255,80,60,0.9)'; ctx.lineWidth = 2; ctx.strokeRect(0, -Wd / 2, L, Wd);
+      ctx.restore();
+    } else if (e.ak === 'gbreak' && e.cs === 1) { // 0.19h: loud electric-cyan + gold lunge lane (distinct from Charger red)
+      const p = clamp01(1 - e.ct / (e.cT || 1)), a = Math.atan2(e.ly2, e.lx2), L = e.laneL, Wd = GUARD_BREAKER.width;
+      ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(a);
+      ctx.fillStyle = 'rgba(0,240,212,0.22)'; ctx.fillRect(0, -Wd / 2, L, Wd);
+      ctx.fillStyle = 'rgba(0,255,225,0.52)'; ctx.fillRect(0, -Wd / 2, L * p, Wd);
+      ctx.strokeStyle = '#fff066'; ctx.lineWidth = 3; ctx.strokeRect(0, -Wd / 2, L, Wd);
+      ctx.fillStyle = '#fff066'; ctx.beginPath(); ctx.moveTo(L + 10, 0); ctx.lineTo(L - 6, -Wd * 0.45); ctx.lineTo(L - 6, Wd * 0.45); ctx.closePath(); ctx.fill();
       ctx.restore();
     } else if (e.ak === 'obor' && e.ms === 1) { // club cone
       const d = MINI_DEFS[e.mini], p = clamp01(1 - e.mt / (e.mT || 1));

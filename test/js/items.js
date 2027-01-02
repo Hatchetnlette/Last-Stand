@@ -1,4 +1,4 @@
-/* Last Stand Prototype 0.19f — items, bag, stash, take-home boss drops */
+/* Last Stand Prototype 0.19h — items, bag, stash, take-home boss drops */
 /* ========== 0.10a: IN-RUN ITEMS + 5-SLOT BAG ========== */
 // Hatch: in-run only, 5 slots all classes, items only from timed/royal chests.
 const ITEMS = {

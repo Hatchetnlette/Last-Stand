@@ -1,4 +1,4 @@
-/* Last Stand Prototype 0.19f — startup side effects, original order */
+/* Last Stand Prototype 0.19h — startup side effects, original order */
 // Hidden classes stay in the tables the rest of the game already reads.
 Object.assign(STY, LEGACY_STY);
 Object.assign(TREES, LEGACY_TREES);
@@ -132,7 +132,12 @@ ENEMY_KINDS.push(
   { name:'Hobgoblin charger', hp:60, speed:44, damage:4, r:12, xp:16, gold:2, color:'#e0502a', weak:'ranged',
     ak:'charge', dmg:9, reach:240, wind:0.8, rate:4.2, shape:'tri' },
   { name:'Dark wizard', hp:45, speed:34, damage:2, r:12, xp:18, gold:3, color:'#9a4ae0', weak:'melee',
-    ak:'marks', dmg:12, reach:300, wind:1.0, rate:4.6, keep:220, shape:'diamond' }
+    ak:'marks', dmg:12, reach:300, wind:1.0, rate:4.6, keep:220, shape:'diamond' },
+  { name: GUARD_BREAKER.name, hp: GUARD_BREAKER.hp, speed: GUARD_BREAKER.speed, damage: GUARD_BREAKER.damage,
+    r: GUARD_BREAKER.r, xp: GUARD_BREAKER.xp, gold: GUARD_BREAKER.gold, color: GUARD_BREAKER.color,
+    tint: GUARD_BREAKER.tint, spriteScale: GUARD_BREAKER.spriteScale, weak: GUARD_BREAKER.weak,
+    kbMul: GUARD_BREAKER.kbMul, ak: 'gbreak', dmg: GUARD_BREAKER.dmg, reach: GUARD_BREAKER.reach,
+    wind: GUARD_BREAKER.wind, rate: GUARD_BREAKER.rate }
 );
 
 for (const id in ATK_DEFS) ATK_CLASS[ATK_DEFS[id].cls] = id;

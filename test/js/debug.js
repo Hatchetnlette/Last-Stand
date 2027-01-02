@@ -1,4 +1,4 @@
-/* Last Stand Prototype 0.19f — debug tools (?debug=1) */
+/* Last Stand Prototype 0.19h — debug tools (?debug=1) */
 /* ========== 0.18a: INVALID-STATE CHECK (silent; counted in LS_ERR.state) ========== */
 let lsStateAt = 0;
 

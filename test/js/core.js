@@ -1,4 +1,4 @@
-/* Last Stand Prototype 0.19f — core game loop, player, combat, draw */
+/* Last Stand Prototype 0.19h — core game loop, player, combat, draw */
 /* ========== CORE SETUP ========== */
 const canvas = document.getElementById('game');
 
@@ -136,9 +136,9 @@ function drawSprite(img, cols, rows, frame, x, y, size) {
 // once to the exact on-screen pixel size and cached; after that every draw is a cheap 1:1 copy.
 const frameCache = new Map();
 
-function cachedFrame(key, cols, rows, frame, size, flash) {
+function cachedFrame(key, cols, rows, frame, size, flash, tint) {
   const px = Math.max(1, Math.round(size * dpr));
-  const id = key + '|' + frame + '|' + px + (flash ? '|f' : '');
+  const id = key + '|' + frame + '|' + px + (flash ? '|f' : '') + (tint ? '|' + tint : '');
   let c = frameCache.get(id);
   if (!c) {
     const img = flash ? artFlash[key] : art[key];
@@ -151,6 +151,7 @@ function cachedFrame(key, cols, rows, frame, size, flash) {
       const fw = (img.width || img.naturalWidth) / cols, fh = (img.height || img.naturalHeight) / rows;
       const f = frame % (cols * rows);
       g.drawImage(img, (f % cols) * fw, Math.floor(f / cols) * fh, fw, fh, 0, 0, px, px);
+      if (tint && !flash) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = tint; g.globalAlpha = 0.56; g.fillRect(0, 0, px, px); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
       c.ox = 0; c.oy = 0; // offset of the trimmed frame inside the full cell, in screen pixels
       try { // 0.7a: trim the transparent border so each draw copies far fewer pixels
         const d = g.getImageData(0, 0, px, px).data;
@@ -173,8 +174,8 @@ function cachedFrame(key, cols, rows, frame, size, flash) {
 }
 
 // 0.7a: draw a cached frame centered on x,y (falls back to drawing straight from the sheet)
-function drawFrame(key, cols, rows, frame, x, y, size, flash) {
-  const c = cachedFrame(key, cols, rows, frame, size, flash);
+function drawFrame(key, cols, rows, frame, x, y, size, flash, tint) {
+  const c = cachedFrame(key, cols, rows, frame, size, flash, tint);
   if (c) { // 0.7a: whole-pixel position + 1:1 size = the fast copy path
     const k = 1 / dpr;
     ctx.drawImage(c, Math.round((x - size / 2) * dpr + c.ox) * k, Math.round((y - size / 2) * dpr + c.oy) * k, c.width * k, c.height * k);
@@ -199,7 +200,7 @@ function groundTile() {
   return groundCache;
 }
 
-const ENEMY_SHEET = ['goblin', 'skeleton', 'giant', 'ogre', 'cultist'];
+const ENEMY_SHEET = ['goblin', 'skeleton', 'giant', 'ogre', 'cultist', null, null, 'ogre']; // 0.19h: 7 = Guard-breaker (tinted ogre)
 
 // 0.7a: enemy kind -> sheet (0.7c: + cultist)
 
@@ -707,14 +708,28 @@ function toGold(n) {
 
 function addRunGold(n) { runGold = toGold(runGold) + toGold(n); }
 
+// 0.19g: enemy scaling constants (0:00–10:00 is identical to 0.19f)
+const MIN_HIT_FRAC = 0.035;     // every landed enemy hit deals at least this fraction of player max HP
+const LATE_STEEP_AT = 600;     // 10:00 — extra late-game scaling starts here
+const LATE_STEEP_RATE = 0.25;  // extra HP & damage multiplier per minute after 10:00
+
+function lateSteepMul(t) {
+  const now = t == null ? elapsed : t;
+  if (now <= LATE_STEEP_AT) return 1;
+  return 1 + LATE_STEEP_RATE * (now - LATE_STEEP_AT) / 60;
+}
+
 function lateScale(t) {
-  const late = Math.max(0, (t == null ? elapsed : t) - LATE_START);
+  const now = t == null ? elapsed : t;
+  const late = Math.max(0, now - LATE_START);
   if (late <= 0) return { hp: 1, dmg: 1, xp: 1 };
   // HP: 1 + 7*(1-exp(-late/3900)) → 15:00 ×2.00, 30:00 ×3.24, 60:00 ×5.00 (soft-caps toward ×8)
   // Damage lags HP so hits stay survivable: 1 + 2.2*(1-exp(-late/2800)) → 15:00 ×1.42, 30:00 ×1.91, 60:00 ×2.52
-  // XP/gold: 1 + 0.45*(hpMul-1) so late kills pay more without exploding the purse
-  const hp = late > 1500 ? (1 + 7 * (1 - Math.exp(-1500 / 3900))) + 0.04 * (late - 1500) / 60 : 1 + 7 * (1 - Math.exp(-late / 3900)); // 0.18b: +0.04/min after 30:00
-  return { hp, dmg: 1 + 2.2 * (1 - Math.exp(-late / 2800)), xp: 1 + 0.45 * (hp - 1) };
+  // XP/gold: 1 + 0.45*(baseHp-1) so late kills pay more without exploding the purse
+  const baseHp = late > 1500 ? (1 + 7 * (1 - Math.exp(-1500 / 3900))) + 0.04 * (late - 1500) / 60 : 1 + 7 * (1 - Math.exp(-late / 3900)); // 0.18b: +0.04/min after 30:00
+  const baseDmg = 1 + 2.2 * (1 - Math.exp(-late / 2800));
+  const steep = lateSteepMul(now);
+  return { hp: baseHp * steep, dmg: baseDmg * steep, xp: 1 + 0.45 * (baseHp - 1) };
 }
 
 // 0.13b: a landed hit (or a second of contact) always keeps a little sting after 5:00,
@@ -729,7 +744,8 @@ function takenFrac() {
 }
 
 function minSwingDmg() {
-  return lateScale().dmg;
+  const base = lateScale().dmg;
+  return player ? Math.max(base, player.maxHp * MIN_HIT_FRAC) : base;
 }
 
 let capHold = 0;
@@ -3464,9 +3480,14 @@ function draw() {
         ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.ellipse(e.x, e.y + e.r * 0.85, e.r * 1.68, e.r * 0.6, 0, 0, 7); ctx.stroke();
       }
-      const size = e.r * 4.15;
+      if (e.tint) {
+        ctx.strokeStyle = 'rgba(0,240,212,' + (0.65 + 0.3 * Math.sin(elapsed * 7)) + ')';
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.ellipse(e.x, e.y + e.r * 0.85, e.r * 1.48, e.r * 0.52, 0, 0, 7); ctx.stroke();
+      }
+      const size = e.r * (e.spriteScale || 4.15);
       const fr = Math.floor(elapsed * 5 + e.x * 0.02) & 3;
-      drawFrame(sheet, 2, 2, fr, e.x, e.y, size);
+      drawFrame(sheet, 2, 2, fr, e.x, e.y, size, false, e.tint);
       if (e.hit > 0 && artFlash[sheet]) {
         ctx.globalAlpha = 0.85;
         drawFrame(sheet, 2, 2, fr, e.x, e.y, size, true);
@@ -3475,8 +3496,9 @@ function draw() {
       const bw = e.r * 2, by = e.y - e.r * 1.55 - 6; // hp bar sits just above the sprite's head
       ctx.fillStyle = '#2a2218';
       ctx.fillRect(e.x - e.r, by, bw, 4);
-      ctx.fillStyle = e.penance ? '#c85a3a' : (e.elite ? '#e07a30' : '#c94e43');
+      ctx.fillStyle = e.tint ? '#00e5c8' : (e.penance ? '#c85a3a' : (e.elite ? '#e07a30' : '#c94e43'));
       ctx.fillRect(e.x - e.r, by, bw * Math.max(0, e.hp / e.maxHp), 4);
+      if (e.dizzy > 0) { ctx.fillStyle = '#ffe07a'; for (let i = 0; i < 3; i++) { const q = elapsed * 6 + i * 2.1; ctx.fillRect(e.x + Math.cos(q) * 14 - 2, by - 8 + Math.sin(q) * 3, 4, 4); } }
       continue;
     }
     // shadow
