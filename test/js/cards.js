@@ -1,4 +1,4 @@
-/* Last Stand Prototype 0.19f — level-up cards, abilities, evolutions */
+/* Last Stand Prototype 0.19h — level-up cards, abilities, evolutions */
 /* ========== UPGRADES ========== */
 var TM = 1;
 
@@ -1849,7 +1849,7 @@ function atkRange() { return Math.max(180, Math.min(0.48 * Math.min(W, H) + 40, 
 function atkCritDmg(d) { const c = rng() < critNow(); return [c ? Math.round(d * critMulNow()) : d, c]; }
 
 // 0.18c2 caps
-function atkPush(e, ux, uy, d) { if (!e || e.boss || e.hp <= 0) return; if (e.mini) d *= 0.3; if (WEARY_KB) { const wc = wearyCut(); if (wc > 0) d *= 1 - wc; } /* 0.18c Weary: weaker knockback while standing still */ e.x += ux * d; e.y += uy * d; }
+function atkPush(e, ux, uy, d) { if (!e || e.boss || e.hp <= 0) return; if (e.kbMul !== undefined) d *= e.kbMul; else if (e.mini) d *= 0.3; if (WEARY_KB) { const wc = wearyCut(); if (wc > 0) d *= 1 - wc; } /* 0.18c Weary: weaker knockback while standing still */ e.x += ux * d; e.y += uy * d; }
 
 function atkRoot(e, t) { if (!e || e.boss) return; e.root = Math.max(e.root || 0, e.mini ? t * 0.5 : t); }
 

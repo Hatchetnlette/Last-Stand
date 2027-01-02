@@ -1,4 +1,4 @@
-/* Last Stand Prototype 0.19f — menus, general store, training, mastery tree */
+/* Last Stand Prototype 0.19h — menus, general store, training, mastery tree */
 const TIER_COST = [15, 25, 35, 50, 80];
 
 // v1 trees (the 9 hidden classes until 0.19c)
@@ -36,12 +36,14 @@ function treeFork(id, A, B) { const r = [id, A.name + ' / ' + B.name, A.icon, ''
 
 function treeCap(id, name, icon, desc, hook, bad) { const r = [id, name, icon, desc, null, bad || '']; r.hook = hook; return r; }
 
+const SHIELD_BLOCK_CD = 12; // 0.19h: Shield block base cooldown (was 8s)
+
 const TREES_V2 = {
   melee: { name: 'Melee', icon: '⚔', skill: 'Attack', v2: true, branches: [
     { id: 'me_sig', kind: 'sig', name: 'Shieldbearer', icon: '🛡', blurb: 'Shield bash plays differently.', nodes: [
       treeFork('me_sig1', { name: 'Concussive bash', icon: '💫', hook: 'tConc', desc: 'Bashed enemies are dazed for 0.6s and take +15% damage for 2s.' },
                           { name: 'Shield wall', icon: '🧱', hook: 'tWall', desc: 'Bash cone +25° wider and knocks back 30% further: shove the pack into a lane.' }),
-      treeFork('me_sig2', { name: 'Shield block', icon: '🛡', hook: 'guard3', desc: 'Every 8s, fully block the next telegraphed attack (swing, slam, bone, orb, dragon fire). Only recharges while you move.' },
+      treeFork('me_sig2', { name: 'Shield block', icon: '🛡', hook: 'guard3', desc: 'Every ' + SHIELD_BLOCK_CD + 's, fully block the next telegraphed attack (swing, slam, bone, orb, dragon fire). Only recharges while you move.' },
                           { name: 'Shield charge', icon: '🐂', hook: 'tSCharge', desc: 'Dashing fires a free Shield bash where you land (needs Shield bash).' }),
       treeCap('me_sigC', 'Dragon Defender', '🐲', 'Block a telegraphed attack every 6s (4s with Shield block), recharging while you move; blocks release a 90px shockwave. Dragonfire Shield evolution: 25% fewer bash kills.', 'guardC', '−8% move speed.')] },
     { id: 'me_abl', kind: 'abil', name: 'Warband', icon: '🧩', blurb: 'Shape your abilities and evolutions.', nodes: [
@@ -457,7 +459,7 @@ function wDmg() { return player.damage * STY[player.style].dmg * (1 + (sLvl(play
 // 0.8a Guardian: Shield block. Returns true if this attack was blocked.
 function shieldBlock() {
   if (!player.m.guard3 || player.shieldCd > 0) return false;
-  player.shieldCd = player.m.guardC ? (player.m.me_sigC ? (player.blockFast ? 4 : 6) : 4) : 8; // 0.8b Dragon Defender: 4s (0.19b2 v2: 6s, 4s with Shield block)
+  player.shieldCd = player.m.guardC ? (player.m.me_sigC ? (player.blockFast ? 4 : 6) : 4) : SHIELD_BLOCK_CD; // 0.19h: 12s base; Dragon Defender stays 6s / 4s
   player.invuln = Math.max(player.invuln, 0.25);
   floats.push({ x: player.x, y: player.y - 26, text: '🛡 blocked', life: 0.8, vy: -36, color: '#9ad0ff' });
   for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; particles.push({ x: player.x + Math.cos(a) * 18, y: player.y + Math.sin(a) * 18, vx: Math.cos(a) * 80, vy: Math.sin(a) * 80, life: 0.3, color: '#9ad0ff', size: 3 }); }
@@ -465,7 +467,7 @@ function shieldBlock() {
     const sd = Math.round(wDmg() * 1.2);
     for (const e of enemies) if (e.hp > 0 && dist(e, player) < 90) {
       hurt(e, sd, false, false, 'other');
-      if (!e.boss) { const k = dist(e, player) || 1; e.x += (e.x - player.x) / k * 60; e.y += (e.y - player.y) / k * 60; }
+      if (!e.boss) { const k = dist(e, player) || 1; const km = e.kbMul !== undefined ? e.kbMul : (e.mini ? 0.3 : 1); e.x += (e.x - player.x) / k * 60 * km; e.y += (e.y - player.y) / k * 60 * km; }
     }
     for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283; particles.push({ x: player.x, y: player.y, vx: Math.cos(a) * 140, vy: Math.sin(a) * 140, life: 0.35, color: '#9ad0ff', size: 4 }); }
   }

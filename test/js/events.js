@@ -1,4 +1,4 @@
-/* Last Stand Prototype 0.19f — in-run events, chests, timed chests */
+/* Last Stand Prototype 0.19h — in-run events, chests, timed chests */
 /* ========== SPAWN ========== */
 
 /* ========== 0.9a: OPT-IN EVENTS (Penance Swarm) ========== */

@@ -2,9 +2,9 @@
 
 A RuneScape-flavored horde-survivor mobile web game.
 
-Current version: Prototype 0.19f (file split of 0.19e5, no gameplay change) on both the main link and the test link. Includes take-home boss drops and the Boots speed fix.
+Current version: Prototype 0.19f (file split of 0.19e5, no gameplay change) on the main link. Includes take-home boss drops and the Boots speed fix.
 Main link moved from Prototype 0.18c2 to Prototype 0.19f. 0.18c2 saves (key `laststand_save_v3`) are left untouched but not loaded; 0.19f uses `laststand_save_v4`.
-Test build: Prototype 0.19f at https://hatchetnlette.github.io/Last-Stand/test/
+Test build: Prototype 0.19h at https://hatchetnlette.github.io/Last-Stand/test/
 0.11b (test link): retro synthesized sound effects with a Sound toggle and volume slider.
 0.11c (test link): Penance horn clears wave enemies and runs its own separate swarm; waves resume after.
 0.11d (test link): thralls grow tougher over a run; leave/drop items now stay on the ground
@@ -38,7 +38,8 @@ Prototype 0.19e3 on test (`test/index.html` / https://hatchetnlette.github.io/La
 Prototype 0.19e4 on test (`test/index.html` / https://hatchetnlette.github.io/Last-Stand/test/): Shop Boots speed stacks with in-run speed: shop Boots sit outside the in-run +40% speed cap, Fleet-footed stacks on top of shop Boots, and the "Speed maxed" text checks in-run speed only.
 Prototype 0.19e5 on test (`test/index.html` / https://hatchetnlette.github.io/Last-Stand/test/): take-home boss drops: each dragon also drops one marked unique that can be worn this run, is lost on death, and goes to the stash on extract; one stash item can be worn before the next run at half strength.
 Prototype 0.19f on main and test (https://hatchetnlette.github.io/Last-Stand/ and https://hatchetnlette.github.io/Last-Stand/test/): file split of 0.19e5, no gameplay change. Includes take-home boss drops and the Boots speed fix. Main moved from 0.18c2 to 0.19f. 0.18c2 saves (key `laststand_save_v3`) are left untouched but not loaded; 0.19f uses `laststand_save_v4`.
+Prototype 0.19h on test (`test/index.html` / https://hatchetnlette.github.io/Last-Stand/test/): 0.19g enemy scaling (a 3.5% minimum hit and steeper scaling after 10:00), plus Shield block cooldown 12s and the new Ironjaw Guard-breaker enemy after 10:00. Main stays Prototype 0.19f.
 Last checked: 2026-11-06 14:08 America/Chicago
 
 Play it at https://hatchetnlette.github.io/Last-Stand/ (main link `index.html`: Prototype 0.19f)
-Test it at https://hatchetnlette.github.io/Last-Stand/test/ (test link `test/index.html`: Prototype 0.19f)
+Test it at https://hatchetnlette.github.io/Last-Stand/test/ (test link `test/index.html`: Prototype 0.19h)
